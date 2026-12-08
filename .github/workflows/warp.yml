@@ -1,11 +1,6 @@
 name: warp
 on:
   workflow_dispatch:
-    inputs:
-      args:
-        description: Arguments du script, separes par des espaces
-        required: false
-        default: ""
 
 jobs:
   run:
@@ -33,7 +28,11 @@ jobs:
           ALL_PROXY: socks5h://127.0.0.1:40000
           HTTP_PROXY: socks5h://127.0.0.1:40000
           HTTPS_PROXY: socks5h://127.0.0.1:40000
-          SCRIPT_ARGS: ${{ inputs.args }}
+          SCRIPT_EMAIL: ${{ secrets.SCRIPT_EMAIL }}
+          SCRIPT_PASSWORD: ${{ secrets.SCRIPT_PASSWORD }}
         run: |
-          read -ra args <<< "$SCRIPT_ARGS"
-          /usr/bin/python3 mon_script.py "${args[@]}"
+          if [ -z "$SCRIPT_EMAIL" ] || [ -z "$SCRIPT_PASSWORD" ]; then
+            echo "::error::Ajoutez les secrets SCRIPT_EMAIL et SCRIPT_PASSWORD"
+            exit 1
+          fi
+          /usr/bin/python3 script.py "$SCRIPT_EMAIL" "$SCRIPT_PASSWORD"
