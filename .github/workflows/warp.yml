@@ -19,13 +19,14 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/warp.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/warp.list
           sudo apt-get update
           sudo apt-get install -y cloudflare-warp python3-requests python3-socks
-          sleep 5
-          warp-cli --accept-tos registration new
+          for i in $(seq 30); do warp-cli --accept-tos status && break; sleep 2; done
+          for i in $(seq 5); do warp-cli --accept-tos registration new && break; sleep 5; done
           warp-cli --accept-tos mode proxy
           warp-cli --accept-tos proxy port 40000
           warp-cli --accept-tos connect
-          sleep 10
-          curl -sS -x socks5h://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^warp=(on|plus)'
+          check() { curl -sS --max-time 10 -x socks5h://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^warp=(on|plus)'; }
+          for i in $(seq 30); do check && break; sleep 2; done
+          check
 
       - name: Lancer le script
         env:
