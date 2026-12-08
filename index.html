@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes heures</title>
+<style>
+:root{--bg:#f3f4fb;--surface:#fff;--soft:#eef0fa;--ink:#171a2f;--muted:#666c8a;--line:#e1e4f2;--go:#4f46e5;--go2:#0891b2;--warn:#b45309;--shadow:0 8px 24px -16px rgba(40,40,110,.35);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1020;--surface:#181b30;--soft:#222640;--ink:#eef0ff;--muted:#a0a6c6;--line:#2c3152;--go:#818cf8;--go2:#22d3ee;--warn:#fbbf24;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:480px;margin:auto;padding:16px 14px 110px}
+h1{font-size:1.05rem;margin:0;font-weight:700}
+h2{font-size:1.05rem;margin:28px 0 12px;font-weight:700}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:var(--soft);border-radius:999px;padding:9px 15px;font-weight:600}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--go2);outline-offset:2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hero{margin-top:14px;padding:22px 20px 6px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#4338ca,#0e7490)}
+.total{font-size:3.2rem;font-weight:800;letter-spacing:-.04em;line-height:1;margin-bottom:16px}
+.ruler{position:relative;height:10px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
+.ruler i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:99px}
+.hero p{margin:12px 0}
+.muted{color:var(--muted)}
+.warn{color:var(--warn);font-weight:600}
+.card,.plan,ul{background:var(--surface);border-radius:18px;box-shadow:var(--shadow)}
+.card{padding:14px 16px}
+.day{display:grid;grid-template-columns:36px 1fr 66px;gap:8px;align-items:center;margin:9px 0}
+.track{position:relative;height:10px;background:var(--soft);border-radius:99px}
+.track i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--go),var(--go2));border-radius:99px}
+.track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted)}
+.day span:last-child{text-align:right}
+ul{list-style:none;margin:0;padding:0 16px}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0}
+li+li{border-top:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+nav div{max-width:452px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+nav button{padding:15px;border-radius:16px}
+nav button:enabled{background:var(--go);color:var(--bg)}
+.plan{padding:14px 16px;margin:10px 0}
+.plan .name{font-weight:700}
+.skip{padding:5px 12px;font-size:.8rem}
+.plan.off{box-shadow:none;background:var(--soft)}
+.plan.off .skip{background:var(--surface)}
+.plan.off .range,.plan.off .exact input{opacity:.3}
+.range{position:relative;height:34px;margin:6px 0}
+.range::before,.range i{content:"";position:absolute;top:13px;height:8px;border-radius:99px}
+.range::before{left:0;right:0;background:var(--soft)}
+.range i{background:linear-gradient(90deg,var(--go),var(--go2))}
+.range input{position:absolute;inset:0;width:100%;height:34px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.range input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:28px;height:28px;border-radius:50%;background:#fff;border:4px solid var(--go);box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:grab}
+.range input::-moz-range-thumb{pointer-events:auto;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--go);cursor:grab}
+.exact{display:flex;align-items:center;gap:8px}
+.exact output{margin-left:auto;font-weight:700}
+input[type=time],input[type=number]{background:var(--soft);border:0;border-radius:10px;padding:6px 8px}
+input[type=number]{width:80px}
+</style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <h1 id="week"></h1>
+    <div><button id="prev" aria-label="Semaine précédente">‹</button> <button id="next" aria-label="Semaine suivante">›</button></div>
+  </div>
+  <section class="hero">
+  <div class="total" id="total"></div>
+  <div class="ruler" role="img" id="ruler"><i id="fill"></i></div>
+  <p id="rest"></p>
+  </section>
+  <p id="state" aria-live="polite"></p>
+  <label class="row card">Objectif par semaine (heures) <input id="quota" type="number" min="1" max="100" step="0.5"></label>
+
+  <div class="row"><h2>Planning prévu</h2><button id="toggle"></button></div>
+  <div id="plan"></div>
+  <p id="planned" class="muted"></p>
+
+  <h2>Heures faites par jour</h2>
+  <div id="days" class="card"></div>
+  <p class="muted">Le trait indique l'objectif divisé sur 5 jours.</p>
+
+  <div class="row"><h2>Journal</h2><button id="csv">Exporter en CSV</button></div>
+  <ul id="log"></ul>
+</main>
+<nav><div><button id="start">1 · Début</button><button id="stop">2 · Fin</button></div></nav>
+
+<script>
+const KEY = "mes-heures", $ = id => document.getElementById(id);
+const NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+let data = {quota: 20, sessions: []}, offset = 0;
+try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch {}
+
+data.plans ||= {};
+const save = () => { localStorage.setItem(KEY, JSON.stringify(data)); render(); };
+const open = () => data.sessions.find(s => !s.end);
+const fmt = ms => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+const day = t => new Date(t).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit"});
+const hour = t => new Date(t).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+
+function monday() {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * offset);
+  return d;
+}
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+// Temps compris dans [from, to[ : une session qui passe minuit est répartie sur les deux jours.
+const spent = (from, to) => data.sessions.reduce((sum, s) =>
+  sum + Math.max(0, Math.min(s.end || Date.now(), to) - Math.max(s.start, from)), 0);
+
+const weekKey = () => monday().toLocaleDateString("sv-SE");
+const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+function renderPlan() {
+  const plan = data.plans[weekKey()], active = !!plan?.active;
+  $("toggle").textContent = active ? "Désactiver la semaine" : "Activer la semaine";
+  $("plan").innerHTML = !active ? "" : NAMES.map((name, i) => {
+    const d = plan.days[i] || {};
+    return `<div class="plan${d.off ? " off" : ""}" data-day="${i}"><div class="row"><span class="name">${name}</span><button class="skip">${d.off ? "Réintégrer ce jour" : "Exclure ce jour"}</button></div><div class="range"><i></i>` + ["start", "end"].map(k =>
+      `<input type="range" min="0" max="1439" step="1" data-key="${k}" ${d.off ? "disabled" : ""} value="${d[k] ? minutes(d[k]) : 0}" aria-label="${name}, ${k === "start" ? "début" : "fin"}">`).join("") + `</div><div class="exact"><input type="time" ${d.off ? "disabled" : ""} aria-label="${name}, début exact"><input type="time" ${d.off ? "disabled" : ""} aria-label="${name}, fin exacte"><output></output></div></div>`;
+  }).join("");
+  document.querySelectorAll(".plan").forEach(paint);
+  renderPlanned();
+}
+
+const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+function paint(row) {
+  const [a, b] = [...row.querySelectorAll("input[type=range]")].map(x => Number(x.value));
+  const exact = row.querySelectorAll("input[type=time]");
+  exact[0].value = clock(a);
+  exact[1].value = clock(b);
+  const bar = row.querySelector("i");
+  bar.style.left = a / 14.39 + "%";
+  bar.style.width = (b - a) / 14.39 + "%";
+  row.querySelector("output").textContent = row.classList?.contains("off") ? "Exclu" : b > a ? fmt((b - a) * 60000) : "Repos";
+}
+
+function renderPlanned() {
+  const plan = data.plans[weekKey()];
+  if (!plan?.active) { $("planned").textContent = "Semaine désactivée."; return; }
+  let total = 0;
+  plan.days.forEach(d => {
+    if (d?.off || !d?.start || !d?.end) return;
+    total += Math.max(0, minutes(d.end) - minutes(d.start));
+  });
+  $("planned").textContent = `Prévu : ${fmt(total * 60000)} sur ${data.quota} h.`;
+}
+
+function render() {
+  const first = monday(), end = addDays(first, 7), goal = data.quota * 3600000;
+  const total = spent(+first, +end), pct = Math.min(100, total / goal * 100), left = Math.max(0, goal - total);
+  $("week").textContent = `Semaine du ${day(first)}`;
+  $("total").textContent = fmt(total);
+  $("fill").style.width = pct + "%";
+  $("ruler").setAttribute("aria-label", `${Math.round(pct)} % de l'objectif`);
+  renderPlanned();
+  const daysLeft = 7 - (new Date().getDay() + 6) % 7;
+  $("rest").textContent = !left ? "Objectif atteint." : offset < 0 ? `Il manquait ${fmt(left)}.` : offset > 0 ? "Semaine à venir."
+    : `Reste ${fmt(left)}, soit ${fmt(left / daysLeft)} par jour jusqu'à dimanche.`;
+  if (document.activeElement !== $("quota")) $("quota").value = data.quota;
+
+  $("days").innerHTML = NAMES.map((name, i) => {
+    const v = spent(+addDays(first, i), +addDays(first, i + 1)), max = goal / 2.5;
+    return `<div class="day"><span>${name}</span><div class="track"><i style="width:${Math.min(100, v / max * 100)}%"></i><b style="left:50%"></b></div><span>${fmt(v)}</span></div>`;
+  }).join("");
+
+  const cur = open(), long = cur && Date.now() - cur.start > 10 * 3600000;
+  $("state").textContent = !cur ? "Aucune session en cours."
+    : `En cours depuis ${hour(cur.start)} (${fmt(Date.now() - cur.start)}).` + (long ? " Avez-vous oublié la fin ?" : "");
+  $("state").className = long ? "warn" : "";
+  $("start").disabled = !!cur;
+  $("stop").disabled = !cur;
+
+  const rows = data.sessions.filter(s => s.start >= +first && s.start < +end).sort((a, b) => b.start - a.start);
+  $("log").innerHTML = rows.map(s =>
+    `<li><span>${day(s.start)}, ${hour(s.start)} à ${s.end ? hour(s.end) : "…"}<br><span class="muted">${fmt((s.end || Date.now()) - s.start)}</span></span><button data-id="${Number(s.start)}">Supprimer</button></li>`
+  ).join("") || "<li class='muted'>Aucune session cette semaine. Touchez « 1 · Début » quand vous commencez.</li>";
+}
+
+$("start").onclick = () => { if (!open()) { data.sessions.push({start: Date.now(), end: null}); offset = 0; renderPlan(); save(); } };
+$("stop").onclick = () => { const s = open(); if (s) { s.end = Date.now(); save(); } };
+$("prev").onclick = () => { offset--; renderPlan(); render(); };
+$("next").onclick = () => { offset++; renderPlan(); render(); };
+$("toggle").onclick = () => {
+  const plan = data.plans[weekKey()] ||= {active: false, days: []};
+  plan.active = !plan.active; save(); renderPlan();
+};
+$("plan").onclick = e => {
+  const button = e.target.closest(".skip");
+  if (!button) return;
+  const i = button.closest(".plan").dataset.day, day = data.plans[weekKey()].days[i] ||= {};
+  day.off = !day.off; save(); renderPlan();
+};
+$("plan").oninput = e => {
+  const row = e.target.closest(".plan"), [a, b] = row.querySelectorAll("input[type=range]");
+  let moved = e.target;
+  if (moved.type === "time") {
+    if (!moved.value) return;
+    const slider = moved === row.querySelectorAll("input[type=time]")[0] ? a : b;
+    slider.value = minutes(moved.value);
+    moved = slider;
+  }
+  // Un point qui dépasse l'autre l'entraîne avec lui.
+  if (Number(a.value) > Number(b.value)) (moved === a ? b : a).value = moved.value;
+  data.plans[weekKey()].days[row.dataset.day] = {start: clock(Number(a.value)), end: clock(Number(b.value))};
+  paint(row); save();
+};
+$("quota").onchange = e => { const v = Number(e.target.value); if (v > 0) data.quota = v; save(); };
+$("log").onclick = e => {
+  const id = Number(e.target.dataset.id);
+  if (id && confirm("Supprimer cette session ?")) { data.sessions = data.sessions.filter(s => s.start !== id); save(); }
+};
+$("csv").onclick = () => {
+  const lines = data.sessions.map(s => [new Date(s.start).toISOString(), s.end ? new Date(s.end).toISOString() : "", s.end ? Math.round((s.end - s.start) / 60000) : ""].join(";"));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["debut;fin;minutes\n" + lines.join("\n")], {type: "text/csv"}));
+  a.download = "mes-heures.csv"; a.click();
+};
+
+renderPlan();
+render();
+setInterval(render, 15000);
+</script>
+</body>
+</html>
