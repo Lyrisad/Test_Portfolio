@@ -22,18 +22,18 @@ jobs:
           sudo apt-get install -y cloudflare-warp python3-requests python3-socks
           for i in $(seq 30); do warp-cli --accept-tos status && break; sleep 2; done
           for i in $(seq 5); do warp-cli --accept-tos registration new && break; sleep 5; done
-          warp-cli --accept-tos mode proxy
-          warp-cli --accept-tos proxy port 40000
+          trace() { curl -sS --max-time 10 https://www.cloudflare.com/cdn-cgi/trace; }
+          avant=$(trace | grep -E '^(ip|loc)=' | tr '\n' ' ')
+          warp-cli --accept-tos mode warp
           warp-cli --accept-tos connect
-          check() { curl -sS --max-time 10 -x socks5h://127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^warp=(on|plus)'; }
-          for i in $(seq 30); do check && break; sleep 2; done
-          check
+          for i in $(seq 30); do trace | grep -qE '^warp=(on|plus)' && break; sleep 2; done
+          apres=$(trace)
+          echo "$apres" | grep -qE '^warp=(on|plus)'
+          echo "::notice::IP avant WARP: $avant"
+          echo "::notice::IP de sortie WARP: $(echo "$apres" | grep -E '^(ip|loc|warp)=' | tr '\n' ' ')"
 
       - name: Lancer le script
         env:
-          ALL_PROXY: socks5h://127.0.0.1:40000
-          HTTP_PROXY: socks5h://127.0.0.1:40000
-          HTTPS_PROXY: socks5h://127.0.0.1:40000
           CHOIX: ${{ inputs.script }}
           SCRIPT_EMAIL: ${{ secrets.SCRIPT_EMAIL }}
           SCRIPT_PASSWORD: ${{ secrets.SCRIPT_PASSWORD }}
