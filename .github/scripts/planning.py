@@ -100,7 +100,8 @@ def ntfy(title, message, tags, priority=4):
     topic = os.environ.get("NTFY_TOPIC")
     if not topic:
         return False
-    body = {"topic": topic, "title": title, "message": message, "tags": tags, "priority": priority}
+    body = {"topic": topic, "title": title, "message": message, "tags": tags, "priority": priority,
+            "click": "https://lyrisad.github.io/Test_Portfolio/"}
     req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     urllib.request.urlopen(req, timeout=20)
@@ -154,9 +155,11 @@ def forgot_exit(hours, now, grace=30, late="20:15"):
         return
     since = last[1].astimezone(now.tzinfo)
     when = since.strftime("%H:%M") if since.date() == now.date() else since.strftime("%d/%m à %H:%M")
-    if not ntfy("Toujours connecté ?", f"Entrée faite à {when} et aucune sortie depuis.\n"
-                + (f"Sortie prévue à {hours[1]}." if hours else "Aucune sortie prévue aujourd'hui.")
-                + "\nOuvrez TunnelLauncher pour sortir.", ["warning", "door"], priority=5):
+    m = int((now - since).total_seconds() // 60)
+    if not ntfy("// ALERTE · SESSION TOUJOURS OUVERTE",
+                f"> connecté depuis {when} ({m // 60} h {m % 60:02d})\n"
+                + (f"> sortie prévue à {hours[1]} non effectuée" if hours else "> aucune sortie programmée aujourd'hui")
+                + "\n> touchez pour couper le tunnel", ["rotating_light"], priority=5):
         return
     print("Alerte oubli de sortie envoyee")
     with open(STATE, "a", encoding="utf-8") as f:
@@ -228,14 +231,11 @@ def prenotify(hours, now, lead=10):
         marker = f"{key}-pre-{planned.replace(':', '')}"
         if marker in lines or already_done(key, planned, now.tzinfo):
             continue
-        what = "Entrée" if script == "bash1" else "Sortie"
-        body = {"topic": topic, "title": f"{what} dans {max(1, round(left))} min",
-                "message": f"{what} prévue à {planned}, via Cloudflare WARP.",
-                "tags": ["alarm_clock"], "priority": 3}
-        req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=20)
-        print(f"Rappel envoye : {what} a {planned}")
+        enter = script == "bash1"
+        ntfy(f"// T-{max(1, round(left))} MIN · {'INTRUSION' if enter else 'DÉCONNEXION'} IMMINENTE",
+             f"> {script} programmé à {planned}\n> canal Cloudflare WARP en préparation",
+             ["hourglass_flowing_sand"], priority=3)
+        print(f"Rappel envoye : {script} a {planned}")
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         with open(STATE, "a", encoding="utf-8") as f:
             f.write(marker + "\n")

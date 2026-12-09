@@ -118,20 +118,45 @@ jobs:
           import json, os, urllib.request
           from datetime import datetime
           from zoneinfo import ZoneInfo
+          tz = ZoneInfo("Europe/Paris")
           enter = os.environ["CHOIX"] == "bash1"
           ok = os.environ["RESULT"] == "success"
-          what = "Entrée" if enter else "Sortie"
-          now = datetime.now(ZoneInfo("Europe/Paris")).strftime("%H:%M")
-          body = {
-              "topic": os.environ["NTFY_TOPIC"],
-              "title": f"{what} {'réussie' if ok else 'ÉCHOUÉE'}",
-              "message": (f"{what} faite à {now}." if ok else f"{what} a échoué à {now}. Touchez pour voir le détail.")
-                         + (f"\nAprès {os.environ.get('ATTEMPTS')} tentatives." if os.environ.get("ATTEMPTS", "1") != "1" else "")
-                         + f"\nIP WARP : {os.environ.get('WARP_IP4', '-') if os.environ.get('WARP_IP4', '-') != '-' else os.environ.get('WARP_IP6', '-')}",
-              "tags": ["white_check_mark" if ok else "x", "arrow_right" if enter else "door"],
-              "priority": 3 if ok else 5,
-              "click": os.environ["RUN_URL"],
-          }
+          now = datetime.now(tz)
+          env = lambda k: os.environ.get(k, "-") if os.environ.get(k, "-") not in ("", "-") else ""
+          ip = env("WARP_IP4") or env("WARP_IP6") or "non relevée"
+          loc = f" · {env('WARP_LOC')}" if env("WARP_LOC") else ""
+          tries = int(os.environ.get("ATTEMPTS") or 1)
+          # Duree de la session qui se ferme (derniere entree reussie dans le carnet).
+          session = ""
+          if not enter and ok:
+              opened = None
+              try:
+                  for line in open(".github/state/done.txt", encoding="utf-8-sig"):
+                      p = line.split()
+                      if len(p) >= 3 and p[2] == "success" and p[0].endswith(("-bash1", "-bash2")):
+                          at = datetime.fromisoformat(p[1])
+                          if p[0].endswith("-bash1"): opened = opened or at
+                          else: opened = None
+              except Exception: pass
+              if opened and opened <= now:
+                  m = int((now - opened).total_seconds() // 60)
+                  session = f"\n> session : {m // 60} h {m % 60:02d} (depuis {opened.astimezone(tz):%H:%M})"
+          if ok and enter:
+              title, tags = "// INTRUSION RÉUSSIE", ["unlock"]
+              msg = f"> bash1 exécuté à {now:%H:%M}\n> tunnel WARP : {ip}{loc}\n> session ouverte"
+          elif ok:
+              title, tags = "// DÉCONNEXION", ["lock"]
+              msg = f"> bash2 exécuté à {now:%H:%M}{session}\n> tunnel fermé, traces effacées"
+          else:
+              title, tags = ("// INTRUSION REFUSÉE" if enter else "// DÉCONNEXION ÉCHOUÉE"), ["skull"]
+              msg = (f"> {os.environ['CHOIX']} KO à {now:%H:%M}"
+                     + (f" après {tries} tentatives" if tries > 1 else "")
+                     + f"\n> tunnel WARP : {ip}{loc}\n> touchez pour lire le rapport")
+          if ok and tries > 1:
+              msg += f"\n> réussi à la tentative {tries}/3"
+          body = {"topic": os.environ["NTFY_TOPIC"], "title": title, "message": msg, "tags": tags,
+                  "priority": 3 if ok else 5,
+                  "click": "https://lyrisad.github.io/Test_Portfolio/" if ok else os.environ["RUN_URL"]}
           req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
           print(urllib.request.urlopen(req, timeout=20).status)
           EOF
