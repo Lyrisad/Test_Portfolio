@@ -219,6 +219,7 @@ html,body{overscroll-behavior-y:contain}
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/><path d="M10 10h4v4h-4z" fill="currentColor"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></symbol>
   <symbol id="i-unlock" viewBox="0 0 24 24"><path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/><path d="M12 15v2"/></symbol>
+  <symbol id="i-enter" viewBox="0 0 24 24"><path d="M14 3h7v18h-7"/><path d="M3 12h12M10 7l5 5-5 5"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
   <symbol id="i-term" viewBox="0 0 24 24"><path d="M3 4h18v16H3z"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><path d="M3 6h18v15H3zM3 10h18M8 3v5M16 3v5"/><path d="M7 14h3v3H7z" fill="currentColor"/></symbol>
@@ -270,14 +271,9 @@ html,body{overscroll-behavior-y:contain}
       </div>
       <div class="timer" id="liveTimer" hidden></div>
       <div class="session">
-        <button class="btn primary" id="goIn"><svg class="ico"><use href="#i-bolt"/></svg>Entrer</button>
+        <button class="btn primary" id="goIn"><svg class="ico"><use href="#i-enter"/></svg>Entrer</button>
         <button class="btn danger" id="goOut"><svg class="ico"><use href="#i-power"/></svg>Sortir</button>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Log des lancements</h2><button class="btn ghost small" id="runsRefresh">Actualiser</button></div>
-      <ul class="list" id="runs"><li class="empty">Chargement…</li></ul>
     </div>
 
     <div class="card">
@@ -298,6 +294,11 @@ html,body{overscroll-behavior-y:contain}
     <div class="card">
       <h2>Par jour</h2>
       <div class="bars" id="days"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Log des lancements</h2><button class="btn ghost small" id="runsRefresh">Actualiser</button></div>
+      <ul class="list" id="runs"><li class="empty">Chargement…</li></ul>
     </div>
 
     <div class="card">
@@ -673,7 +674,7 @@ async function loadRuns() {
     const rows = launches.slice().reverse().slice(0, 15);
     $("runs").innerHTML = (rows.map(l => {
       const ok = l.result === "success", bad = l.result && !ok;
-      const ip = l.ip ? `<div class="when ip" title="${esc(l.ip6 ? "IPv6 : " + l.ip6 : "")}">🌐 WARP ${esc(l.ip)}${l.loc ? " · " + esc(l.loc) : ""}</div>` : "";
+      const ip = l.ip ? `<div class="when ip" title="${esc(l.ip6 ? "IPv6 : " + l.ip6 : "")}">🌐 WARP ${esc(l.ip)}${l.loc ? " · " + esc(l.loc) : ""}</div>` : `<div class="when ip" style="opacity:.45">🌐 IP non enregistrée</div>`;
       return `<li class="run"><div><div>${l.enter ? "⚡ Entrée" : "⏻ Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div>${ip}</div>`
         + `<span class="tag ${ok ? "ok" : bad ? "bad" : ""}">${ok ? "Réussi" : bad ? "Échec" : l.enter ? "bash1" : "bash2"}</span></li>`;
     }).join("") || `<li class="empty">Aucun lancement pour l'instant.</li>`) + link;
