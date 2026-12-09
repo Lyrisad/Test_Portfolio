@@ -7,9 +7,37 @@ on:
         type: choice
         options: [bash1, bash2]
         default: bash1
+  schedule:
+    # Toutes les 10 minutes ; GitHub peut prendre du retard, ce n'est pas grave.
+    - cron: "*/10 * * * *"
+
+permissions:
+  contents: write
+
+# Jamais deux lancements en meme temps.
+concurrency:
+  group: warp
+  cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      script: ${{ steps.pick.outputs.script }}
+      key: ${{ steps.pick.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lire le planning
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ inputs.script }}
+        run: python3 .github/scripts/planning.py
+
   run:
+    needs: plan
+    if: needs.plan.outputs.script != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,8 +61,9 @@ jobs:
           echo "::notice::IP de sortie WARP: $(echo "$apres" | grep -E '^(ip|loc|warp)=' | tr '\n' ' ')"
 
       - name: Lancer le script
+        id: script
         env:
-          CHOIX: ${{ inputs.script }}
+          CHOIX: ${{ needs.plan.outputs.script }}
           SCRIPT_EMAIL: ${{ secrets.SCRIPT_EMAIL }}
           SCRIPT_PASSWORD: ${{ secrets.SCRIPT_PASSWORD }}
         run: |
@@ -42,4 +71,21 @@ jobs:
             echo "::error::Ajoutez les secrets SCRIPT_EMAIL et SCRIPT_PASSWORD"
             exit 1
           fi
+          echo "::notice::Lancement de $CHOIX.sh"
           bash "$CHOIX.sh"
+
+      # Note le lancement planifie (meme s'il a echoue) pour ne pas le refaire
+      # toutes les 10 minutes.
+      - name: Noter le lancement
+        if: always() && needs.plan.outputs.key != '' && steps.script.outcome != 'skipped'
+        env:
+          KEY: ${{ needs.plan.outputs.key }}
+        run: |
+          mkdir -p .github/state
+          echo "$KEY" >> .github/state/done.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/state/done.txt
+          git commit -m "Lancement planifie : $KEY"
+          git pull --rebase origin main
+          git push origin HEAD:main
