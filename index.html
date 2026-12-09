@@ -71,7 +71,8 @@ header .pill{flex:none}
 .pill::before{content:"";width:6px;height:6px;background:currentColor;box-shadow:0 0 6px currentColor}
 .pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
 
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:18px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px}
+@media (max-width:420px){.tabs button{font-size:.72rem;letter-spacing:.04em;gap:4px}.tabs .ico{display:none}}
 .tabs button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:rgba(0,0,0,.35);padding:10px 0;font:.82rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:color .15s,background .15s}
 .tabs button:hover{color:var(--ink)}
@@ -242,6 +243,19 @@ input[type=checkbox]{accent-color:var(--accent)}
 .tag{font:.7rem var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border:1px solid var(--line);color:var(--muted)}
 .tag.ok{border-color:var(--ok);color:var(--ok);box-shadow:0 0 8px rgba(57,255,136,.25)}.tag.bad{border-color:var(--bad);color:var(--bad)}
 
+/* Onglet Cron */
+.cron-job{display:grid!important;grid-template-columns:1fr auto;gap:2px 10px}
+.cron-job .t{font:.9rem var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.cron-job .s{grid-column:1/-1;font:.74rem var(--mono);color:var(--muted)}
+.cron-next b{font:700 1rem var(--mono);color:var(--accent2);text-shadow:0 0 10px rgba(255,42,109,.55)}
+.cron-next.first span:first-child{color:var(--accent)}
+.cron-next span:first-child{font-family:var(--mono)}
+.cron-h{display:grid!important;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center}
+.cron-h .st{width:22px;height:22px;display:grid;place-items:center;font:700 .8rem var(--mono);border:1px solid currentColor}
+.cron-h .st.ok{color:var(--ok)}.cron-h .st.bad{color:var(--bad)}
+.cron-h .m{font:.85rem var(--mono)}
+.cron-h .d{font:.72rem var(--mono);color:var(--muted)}
+
 /* Tirer pour recharger */
 html,body{overscroll-behavior-y:contain}
 #ptr{position:fixed;left:50%;top:0;z-index:60;width:38px;height:38px;margin-left:-19px;background:var(--sunken);border:1px solid var(--accent);box-shadow:0 0 14px rgba(0,240,255,.5);display:grid;place-items:center;transform:translateY(-50px);opacity:0;pointer-events:none}
@@ -285,6 +299,7 @@ html,body{overscroll-behavior-y:contain}
   <symbol id="i-chip" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/><path d="M10 10h4v4h-4z" fill="currentColor"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></symbol>
   <symbol id="i-unlock" viewBox="0 0 24 24"><path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/><path d="M12 15v2"/></symbol>
   <symbol id="i-enter" viewBox="0 0 24 24"><path d="M14 3h7v18h-7"/><path d="M3 12h12M10 7l5 5-5 5"/></symbol>
+  <symbol id="i-cron" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/><path d="M21 3v5h-5"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
   <symbol id="i-term" viewBox="0 0 24 24"><path d="M3 4h18v16H3z"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><path d="M3 6h18v15H3zM3 10h18M8 3v5M16 3v5"/><path d="M7 14h3v3H7z" fill="currentColor"/></symbol>
@@ -321,6 +336,7 @@ html,body{overscroll-behavior-y:contain}
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-suivi" aria-controls="panel-suivi" aria-selected="true"><svg class="ico"><use href="#i-eye"/></svg>Suivi</button>
     <button role="tab" id="tab-planning" aria-controls="panel-planning" aria-selected="false"><svg class="ico"><use href="#i-cal"/></svg>Planning</button>
+    <button role="tab" id="tab-cron" aria-controls="panel-cron" aria-selected="false"><svg class="ico"><use href="#i-cron"/></svg>Cron</button>
     <button role="tab" id="tab-reglages" aria-controls="panel-reglages" aria-selected="false"><svg class="ico"><use href="#i-term"/></svg>Système</button>
   </nav>
 
@@ -440,6 +456,33 @@ html,body{overscroll-behavior-y:contain}
     </div>
   </section>
 
+  <!-- CRON -->
+  <section id="panel-cron" role="tabpanel" aria-labelledby="tab-cron" hidden>
+    <div id="cronNoKey" class="card" hidden>
+      <h2>Liaison cron-job.org</h2>
+      <p class="small">Pour afficher vos réveils ici, ajoutez une clé API cron-job.org :</p>
+      <ol class="small muted" style="padding-left:18px;margin:0 0 12px">
+        <li>Sur <a href="https://console.cron-job.org/settings" target="_blank" rel="noopener">console.cron-job.org → Settings</a>, créez une <b>API key</b> (sans restriction d'IP : votre téléphone change d'adresse).</li>
+        <li>Collez-la dans l'onglet <b>Système</b>, carte « Liaison cron-job.org ».</li>
+      </ol>
+    </div>
+    <div id="cronBody" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Réveils</h2><button class="btn ghost small" id="cronRefresh">Actualiser</button></div>
+        <ul class="list" id="cronJobs"></ul>
+      </div>
+      <div class="card">
+        <h2>Prochaines exécutions</h2>
+        <ul class="list" id="cronNext"></ul>
+      </div>
+      <div class="card">
+        <h2>Historique</h2>
+        <ul class="list" id="cronHist"></ul>
+      </div>
+      <p class="sysline" id="cronMeta" style="white-space:normal"></p>
+    </div>
+  </section>
+
   <!-- REGLAGES -->
   <section id="panel-reglages" role="tabpanel" aria-labelledby="tab-reglages" hidden>
     <div class="card">
@@ -464,6 +507,18 @@ html,body{overscroll-behavior-y:contain}
     </div>
 
     <div class="card">
+      <h2>Liaison cron-job.org</h2>
+      <div class="field">
+        <label for="cronKey">Clé API</label>
+        <div class="row">
+          <input id="cronKey" type="password" autocomplete="off" spellcheck="false" placeholder="Clé API cron-job.org">
+          <button class="btn" id="cronKeyShow">Afficher</button>
+        </div>
+        <span class="muted small">Pour l'onglet Cron. Chiffrée avec le mot de passe du compte, comme le jeton GitHub. Limite gratuite : 100 appels par jour.</span>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Compte</h2>
       <div class="muted small" id="whoami" style="margin-bottom:12px"></div>
       <button class="btn" id="logout">Se déconnecter</button>
@@ -476,7 +531,7 @@ const KEY = "mes-heures", TOKEN_KEY = "mes-heures-token", REPO = "Lyrisad/Test_P
 const NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const FULL = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 const $ = id => document.getElementById(id);
-let TOKEN = "";   // jeton GitHub, dechiffre a la connexion (jamais stocke en clair hors session)
+let TOKEN = "", CRON_KEY = "";   // jeton GitHub, dechiffre a la connexion (jamais stocke en clair hors session)
 
 // ---------- Donnees ----------
 let data = {quota: 20, sessions: []}, offset = 0;
@@ -525,6 +580,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", 
 // ---------- Onglets ----------
 const tabs = [...document.querySelectorAll("[role=tab]")];
 function showTab(tab) {
+  if (tab.id === "tab-cron") setTimeout(() => loadCron(), 0);
   tabs.forEach(t => { const on = t === tab; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; });
 }
 tabs.forEach((t, i) => {
@@ -840,7 +896,7 @@ $("quota").value = data.quota;
 $("quota").onchange = e => { const v = Number(e.target.value); if (v > 0) { data.quota = v; persist(); renderSuivi(); renderPlanning(); } };
 $("token").onchange = async e => {
   const t = e.target.value.trim();
-  if (!(await Auth.changeToken(t))) { e.target.value = TOKEN; return; }
+  if (!(await Auth.updateSecrets({token: t}))) { e.target.value = TOKEN; return; }
   sync();
 };
 $("tokenShow").onclick = () => { const t = $("token"), show = t.type === "password"; t.type = show ? "text" : "password"; $("tokenShow").textContent = show ? "Masquer" : "Afficher"; };
@@ -1064,6 +1120,98 @@ async function refreshAll() { await Promise.all([pull(), loadRuns()]); renderSui
   });
 })();
 
+// ---------- Onglet Cron (API cron-job.org) ----------
+// L'API gratuite est limitee a 100 appels par jour : on garde les donnees 5 min en cache
+// (2 appels par actualisation) et on compte les appels du jour sur cet appareil.
+const CRON_CACHE = "tl-cron-cache", CRON_CALLS = "tl-cron-calls", CRON_TTL = 5 * 60000;
+const CRON_STATUS = {0: "Pas encore exécuté", 1: "OK", 2: "Échec DNS", 3: "Connexion impossible", 4: "Erreur HTTP", 5: "Délai dépassé",
+  6: "Réponse trop grosse", 7: "URL invalide", 8: "Erreur interne", 9: "Échec inconnu", 10: "Page de vérification"};
+let cronData = null, cronBusy = false;
+try { cronData = JSON.parse(localStorage.getItem(CRON_CACHE)); } catch {}
+function cronCalls(add = 0) {
+  const today = iso(new Date());
+  let c = {}; try { c = JSON.parse(localStorage.getItem(CRON_CALLS)) || {}; } catch {}
+  if (c.day !== today) c = {day: today, n: 0};
+  c.n += add; localStorage.setItem(CRON_CALLS, JSON.stringify(c)); return c.n;
+}
+async function cronApi(p) {
+  cronCalls(1);
+  const r = await fetch("https://api.cron-job.org" + p, {headers: {Authorization: `Bearer ${CRON_KEY}`}, cache: "no-store"});
+  if (!r.ok) throw r.status;
+  return r.json();
+}
+async function loadCron(force = false) {
+  $("cronNoKey").hidden = !!CRON_KEY; $("cronBody").hidden = !CRON_KEY;
+  if (!CRON_KEY || cronBusy) return;
+  if (!force && cronData && Date.now() - cronData.at < CRON_TTL) { renderCron(); return; }
+  cronBusy = true; $("cronRefresh").disabled = true; $("cronRefresh").textContent = "…";
+  try {
+    const {jobs = []} = await cronApi("/jobs");
+    // Le reveil TunnelLauncher : celui qui appelle ce depot (sinon le premier).
+    const job = jobs.find(j => (j.url || "").includes(REPO)) || jobs[0];
+    const hist = job ? await cronApi(`/jobs/${job.jobId}/history`) : {history: [], predictions: []};
+    cronData = {at: Date.now(), jobs, jobId: job?.jobId, history: hist.history || [], predictions: hist.predictions || []};
+    localStorage.setItem(CRON_CACHE, JSON.stringify(cronData));
+    cronData.error = "";
+  } catch (e) {
+    const msg = {401: "Clé API refusée : vérifiez-la dans Système.", 403: "Clé limitée à certaines IP : retirez la restriction sur cron-job.org.",
+      429: "Quota d'appels du jour atteint (100). Réessayez demain."}[e] || `Impossible de joindre cron-job.org (${e}).`;
+    cronData = {...(cronData || {at: 0, jobs: [], history: [], predictions: []}), error: msg};
+  }
+  cronBusy = false; $("cronRefresh").disabled = false; $("cronRefresh").textContent = "Actualiser";
+  renderCron();
+}
+// "toutes les 5 min, de 06h a 21h" a partir du planning cron-job.org
+function cronSchedule(s) {
+  if (!s) return "";
+  const m = s.minutes || [-1], hr = s.hours || [-1], p = v => String(v).padStart(2, "0");
+  let every = m.includes(-1) ? "chaque minute" : m.length === 1 ? `à la minute ${p(m[0])}` : "";
+  if (!every) { const st = m[1] - m[0]; every = m.every((v, i) => v === m[0] + i * st) && 60 % st === 0 && m.length * st === 60 ? `toutes les ${st} min` : `${m.length} fois par heure`; }
+  const hours = hr.includes(-1) ? "24h/24" : `de ${p(Math.min(...hr))}h à ${p(Math.max(...hr))}h59`;
+  return `${every}, ${hours}`;
+}
+function renderCron() {
+  const c = cronData; if (!c) return;
+  const job = c.jobs.find(j => j.jobId === c.jobId);
+  const t = s => new Date(s * 1000);
+  $("cronJobs").innerHTML = c.jobs.map(j => {
+    const ok = j.lastStatus === 1;
+    return `<li class="cron-job"><span class="t">${esc(j.title || "Sans titre")}</span>
+      <span class="tag ${!j.enabled ? "" : ok ? "ok" : j.lastStatus ? "bad" : ""}">${!j.enabled ? "Désactivé" : CRON_STATUS[j.lastStatus] || "?"}</span>
+      <span class="s">${esc(cronSchedule(j.schedule))}${j.lastExecution ? ` · dernier ${hm(t(j.lastExecution))} (${j.lastDuration} ms)` : ""}</span></li>`;
+  }).join("") || `<li class="empty">Aucun réveil sur ce compte cron-job.org.</li>`;
+  renderCronNext();
+  const items = (c.history || []).slice().sort((a, b) => b.date - a.date).slice(0, 20);
+  $("cronHist").innerHTML = items.map(x => {
+    const ok = x.status === 1, late = Math.round((x.date - x.datePlanned) + (x.jitter || 0) / 1000);
+    return `<li class="cron-h"><span class="st ${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"}</span>
+      <span><span class="m">${t(x.date).toLocaleTimeString("fr-FR")}</span> <span class="d">${dayLabel(t(x.date))}</span><br>
+      <span class="d">${ok ? "OK" : esc(CRON_STATUS[x.status] || x.statusText || "Échec")}${late > 0 ? ` · retard ${late} s` : ""} · ${x.duration} ms</span></span>
+      <span class="tag ${x.httpStatus >= 200 && x.httpStatus < 300 ? "ok" : "bad"}">HTTP ${x.httpStatus || "—"}</span></li>`;
+  }).join("") || `<li class="empty">Pas encore d'historique.</li>`;
+  const ago = c.at ? Math.round((Date.now() - c.at) / 60000) : null;
+  $("cronMeta").innerHTML = (c.error ? `<b style="color:var(--bad)">${esc(c.error)}</b><br>` : "")
+    + `MAJ <b>${ago === null ? "jamais" : ago < 1 ? "à l'instant" : `il y a ${ago} min`}</b> // APPELS API AUJOURD'HUI <b>${cronCalls()}/100</b> // CACHE <b>5 MIN</b>`;
+}
+function renderCronNext() {
+  if (!cronData || $("panel-cron").hidden) return;
+  const p = (cronData.predictions || []).map(s => s * 1000).filter(ms => ms > Date.now() - 60000);
+  const pad = v => String(v).padStart(2, "0");
+  $("cronNext").innerHTML = p.map((ms, i) => {
+    const s = Math.max(0, Math.floor((ms - Date.now()) / 1000));
+    return `<li class="cron-next${i ? "" : " first"}"><span>${new Date(ms).toLocaleTimeString("fr-FR")} <span class="muted small">${dayLabel(ms)}</span></span>`
+      + `<b>${s ? `T- ${pad(Math.floor(s / 60))}m${pad(s % 60)}s` : "en cours…"}</b></li>`;
+  }).join("") || `<li class="empty">Actualisez pour voir les prochaines exécutions.</li>`;
+}
+$("cronRefresh").onclick = () => loadCron(true);
+setInterval(renderCronNext, 1000);
+$("cronKey").onchange = async e => {
+  const k = e.target.value.trim();
+  if (!(await Auth.updateSecrets({cron: k}))) { e.target.value = CRON_KEY; return; }
+  localStorage.removeItem(CRON_CACHE); cronData = null; alert(k ? "Clé cron-job.org enregistrée." : "Clé cron-job.org retirée.");
+};
+$("cronKeyShow").onclick = () => { const t = $("cronKey"), show = t.type === "password"; t.type = show ? "text" : "password"; $("cronKeyShow").textContent = show ? "Masquer" : "Afficher"; };
+
 // ---------- Connexion (compte unique) ----------
 // Un seul compte, partage par tous les appareils : auth.json dans le depot contient le jeton
 // GitHub chiffre (AES-GCM) avec une cle derivee de l'email et du mot de passe (PBKDF2,
@@ -1099,7 +1247,9 @@ const Auth = (() => {
   async function open(mail, pass) {
     const k = await derive(mail, pass, unb64(V.salt), V.iter || ITER);
     const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(V.iv)}, k, unb64(V.ct)); // echoue si mauvais identifiant
-    return {k, token: new TextDecoder().decode(pt)};
+    const txt = new TextDecoder().decode(pt);
+    try { const o = JSON.parse(txt); if (o && typeof o === "object") return {k, token: o.token || "", cron: o.cron || ""}; } catch {}
+    return {k, token: txt, cron: ""};  // ancien format : le jeton seul
   }
   // Ecrit auth.json dans le depot avec le jeton : prouve aussi que le jeton est valide.
   async function publish(v, token) {
@@ -1114,7 +1264,7 @@ const Auth = (() => {
     V = v; localStorage.setItem(CACHE, JSON.stringify(v));
   }
   function remember(keep) {
-    const s = JSON.stringify({token: TOKEN, email, exp: Date.now() + DAYS * 864e5});
+    const s = JSON.stringify({token: TOKEN, cron: CRON_KEY, email, exp: Date.now() + DAYS * 864e5});
     sessionStorage.setItem(SESSION, s);
     if (keep) localStorage.setItem(SESSION, s); else localStorage.removeItem(SESSION);
     localStorage.setItem(LAST, email);
@@ -1123,32 +1273,32 @@ const Auth = (() => {
     fetchVault, get exists() { return !!V; }, get email() { return email; }, lastEmail: () => localStorage.getItem(LAST) || "",
     resume() {
       for (const store of [sessionStorage, localStorage]) {
-        try { const s = JSON.parse(store.getItem(SESSION)); if (s && s.exp > Date.now()) { TOKEN = s.token || ""; email = s.email || ""; return true; } } catch {}
+        try { const s = JSON.parse(store.getItem(SESSION)); if (s && s.exp > Date.now()) { TOKEN = s.token || ""; CRON_KEY = s.cron || ""; email = s.email || ""; return true; } } catch {}
       }
       return false;
     },
     async create(mail, pass, token, keep) {
       if (!token) throw "Collez votre jeton GitHub : il prouve que vous êtes le propriétaire.";
       const salt = crypto.getRandomValues(new Uint8Array(16)), k = await derive(mail, pass, salt, ITER);
-      await publish(await seal(k, salt, token), token);
+      await publish(await seal(k, salt, JSON.stringify({token, cron: CRON_KEY})), token);
       key = k; TOKEN = token; email = norm(mail); remember(keep);
     },
     async login(mail, pass, keep) {
-      const r = await open(mail, pass); key = r.k; TOKEN = r.token; email = norm(mail); remember(keep);
+      const r = await open(mail, pass); key = r.k; TOKEN = r.token; CRON_KEY = r.cron; email = norm(mail); remember(keep);
     },
-    async changeToken(token) {
+    // Rechiffre et enregistre le jeton GitHub et/ou la cle cron-job.org.
+    async updateSecrets({token = TOKEN, cron = CRON_KEY} = {}) {
       if (!V) await fetchVault();
       if (!V) return false;
-      let mail = email;
       if (!key) {  // connecte via "Rester connecte" : on redemande le mot de passe pour rechiffrer
-        const pass = prompt("Mot de passe du compte pour enregistrer le nouveau jeton :"); if (!pass) return false;
-        try { key = (await open(mail, pass)).k; } catch { alert("Mot de passe incorrect."); return false; }
+        const pass = prompt("Mot de passe du compte pour enregistrer la modification :"); if (!pass) return false;
+        try { key = (await open(email, pass)).k; } catch { alert("Mot de passe incorrect."); return false; }
       }
-      try { await publish(await seal(key, unb64(V.salt), token), token); }
-      catch (e) { alert(typeof e === "string" ? e : "Impossible d'enregistrer le jeton."); return false; }
-      TOKEN = token; remember(!!localStorage.getItem(SESSION)); return true;
+      try { await publish(await seal(key, unb64(V.salt), JSON.stringify({token, cron})), token); }
+      catch (e) { alert(typeof e === "string" ? e : "Impossible d'enregistrer."); return false; }
+      TOKEN = token; CRON_KEY = cron; remember(!!localStorage.getItem(SESSION)); return true;
     },
-    logout() { localStorage.removeItem(SESSION); sessionStorage.removeItem(SESSION); key = null; TOKEN = ""; },
+    logout() { localStorage.removeItem(SESSION); sessionStorage.removeItem(SESSION); localStorage.removeItem("tl-cron-cache"); key = null; TOKEN = ""; CRON_KEY = ""; },
   };
 })();
 
@@ -1204,6 +1354,7 @@ let started = false;
 function startApp() {
   $("login").hidden = true; $("app").hidden = false;
   $("token").value = TOKEN;
+  $("cronKey").value = CRON_KEY;
   $("whoami").textContent = `Connecté en tant que ${Auth.email || "—"} sur cet appareil.`;
   if (started) { refreshAll(); return; }
   started = true;
