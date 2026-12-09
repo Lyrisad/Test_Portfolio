@@ -50,7 +50,56 @@ def today_hours(planning, now):
     return start, end
 
 
+KEEP_DAYS = 60
+ARCHIVE = ".github/state/archive"
+
+
+def git_commit(paths, message):
+    import subprocess
+    git = lambda *a: subprocess.run(["git", *a], check=False)
+    git("config", "user.name", "github-actions[bot]")
+    git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    git("add", *paths)
+    git("commit", "-q", "-m", message)
+    git("pull", "-q", "--rebase", "origin", "main")
+    git("push", "-q", "origin", "HEAD:main")
+
+
+def rotate(today):
+    """Garde le carnet leger : les lancements de plus de KEEP_DAYS jours partent dans
+    archive/AAAA-MM.txt (lus par la page a la demande) et les rappels passes sont effaces."""
+    if not os.path.exists(STATE):
+        return
+    with open(STATE, encoding="utf-8-sig") as f:
+        lines = [l.strip() for l in f if l.strip()]
+    cutoff, today_s = (today - timedelta(days=KEEP_DAYS)).isoformat(), today.isoformat()
+    keep, old = [], {}
+    for line in lines:
+        key = line.split()[0]
+        if "-pre-" in key:
+            if key[:10] >= today_s:
+                keep.append(line)
+        elif key[:10] < cutoff:
+            old.setdefault(key[:7], []).append(line)
+        else:
+            keep.append(line)
+    if len(keep) == len(lines):
+        return
+    os.makedirs(ARCHIVE, exist_ok=True)
+    for month, rows in old.items():
+        with open(f"{ARCHIVE}/{month}.txt", "a", encoding="utf-8") as f:
+            f.write("\n".join(rows) + "\n")
+    with open(STATE, "w", encoding="utf-8") as f:
+        f.write("\n".join(keep) + ("\n" if keep else ""))
+    print(f"Carnet range : {sum(map(len, old.values()))} lancement(s) archive(s), {len(lines) - len(keep) - sum(map(len, old.values()))} rappel(s) efface(s)")
+    git_commit([STATE, ARCHIVE] if old else [STATE], "Rangement du carnet")
+
+
 def main():
+    try:
+        rotate(datetime.now(ZoneInfo("Europe/Paris")).date())
+    except Exception as e:  # le rangement ne doit jamais bloquer un lancement
+        print(f"Rangement impossible : {e}")
     # Lancement manuel (bash1/bash2). "auto" = appel du reveil externe : on suit le planning.
     # Le lancement manuel est note lui aussi (pour le journal de la page).
     if os.environ.get("EVENT") == "workflow_dispatch" and os.environ.get("INPUT") != "auto":
@@ -113,13 +162,7 @@ def prenotify(hours, now, lead=10):
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         with open(STATE, "a", encoding="utf-8") as f:
             f.write(marker + "\n")
-        git = lambda *a: subprocess.run(["git", *a], check=False)
-        git("config", "user.name", "github-actions[bot]")
-        git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-        git("add", STATE)
-        git("commit", "-q", "-m", f"Rappel envoye : {marker}")
-        git("pull", "-q", "--rebase", "origin", "main")
-        git("push", "-q", "origin", "HEAD:main")
+        git_commit([STATE], f"Rappel envoye : {marker}")
 
 
 def already_done(key, planned, tz):
