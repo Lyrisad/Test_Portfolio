@@ -182,11 +182,6 @@ html,body{overscroll-behavior-y:contain}
       <div class="muted small" id="goalLine"></div>
       <div class="progress" role="progressbar" id="progress" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div>
       <div class="small" id="rest"></div>
-      <div class="session">
-        <button class="btn primary" id="start">Commencer</button>
-        <button class="btn" id="stop">Terminer</button>
-      </div>
-      <p class="status" id="state" aria-live="polite"></p>
     </div>
 
     <div class="card">
@@ -195,7 +190,7 @@ html,body{overscroll-behavior-y:contain}
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Journal</h2><button class="btn ghost small" id="csv">Exporter CSV</button></div>
+      <div class="card-head"><h2>Présences</h2><button class="btn ghost small" id="csv">Exporter CSV</button></div>
       <ul class="list" id="log"></ul>
     </div>
   </section>
@@ -296,9 +291,19 @@ const hm = t => new Date(t).toLocaleTimeString("fr-FR", {hour: "2-digit", minute
 const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const iso = d => d.toLocaleDateString("sv-SE");
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const openSession = () => data.sessions.find(s => !s.end);
 function monday(off = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * off); return d; }
-const spent = (from, to) => data.sessions.reduce((sum, s) => sum + Math.max(0, Math.min(s.end || Date.now(), to) - Math.max(s.start, from)), 0);
+// Presences calculees a partir du journal des lancements : une entree reussie,
+// puis la sortie reussie suivante (une entree refaite remplace la precedente).
+function presence() {
+  const out = []; let open = null;
+  for (const l of launches.filter(l => l.at && (!l.result || l.result === "success")).sort((a, b) => a.at - b.at)) {
+    if (l.enter) open = l.at;
+    else if (open) { out.push({start: open, end: l.at}); open = null; }
+  }
+  if (open) out.push({start: open, end: null});
+  return out;
+}
+const spent = (from, to) => presence().reduce((sum, s) => sum + Math.max(0, Math.min(s.end || Date.now(), to) - Math.max(s.start, from)), 0);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 
 // ---------- Onglets ----------
@@ -330,23 +335,14 @@ function renderSuivi() {
     return `<div class="bar${i === todayIdx ? " today" : ""}"><span>${n}</span><div class="track"><i style="width:${Math.min(100, v / dayGoal * 100)}%"></i></div><span>${fmt(v)}</span></div>`;
   }).join("");
 
-  const cur = openSession(), long = cur && Date.now() - cur.start > 10 * 3600000;
-  $("state").textContent = !cur ? "Aucune session en cours." : `En cours depuis ${hm(cur.start)} · ${fmt(Date.now() - cur.start)}` + (long ? " — avez-vous oublié de terminer ?" : "");
-  $("state").className = "status" + (long ? " warn" : "");
-  $("start").disabled = !!cur;
-  $("stop").disabled = !cur;
-
-  const rows = data.sessions.filter(s => s.start >= +first && s.start < +end).sort((a, b) => b.start - a.start);
-  $("log").innerHTML = rows.map(s => `<li><div><div>${dShort(s.start)} · ${hm(s.start)} → ${s.end ? hm(s.end) : "en cours"}</div><div class="muted small">${fmt((s.end || Date.now()) - s.start)}</div></div><button class="btn ghost small" data-id="${s.start}">Supprimer</button></li>`).join("")
-    || `<li class="empty">Aucune session cette semaine.</li>`;
+  const rows = presence().filter(s => s.start >= +first && s.start < +end).sort((a, b) => b.start - a.start);
+  $("log").innerHTML = rows.map(s => `<li><div><div>${dayLabel(s.start).replace(/^./, c => c.toUpperCase())} · ${hm(s.start)} → ${s.end ? hm(s.end) : "en cours"}</div></div><span class="${s.end ? "muted" : "tag ok"} small">${fmt((s.end || Date.now()) - s.start)}</span></li>`).join("")
+    || `<li class="empty">${loaded ? "Aucune présence cette semaine." : "Chargement…"}</li>`;
 }
-$("start").onclick = () => { if (!openSession()) { data.sessions.push({start: Date.now(), end: null}); offset = 0; persist(); renderSuivi(); } };
-$("stop").onclick = () => { const s = openSession(); if (s) { s.end = Date.now(); persist(); renderSuivi(); } };
 $("prev").onclick = () => { offset--; renderSuivi(); };
 $("next").onclick = () => { offset++; renderSuivi(); };
-$("log").onclick = e => { const id = Number(e.target.dataset.id); if (id && confirm("Supprimer cette session ?")) { data.sessions = data.sessions.filter(s => s.start !== id); persist(); renderSuivi(); } };
 $("csv").onclick = () => {
-  const lines = data.sessions.map(s => [new Date(s.start).toISOString(), s.end ? new Date(s.end).toISOString() : "", s.end ? Math.round((s.end - s.start) / 60000) : ""].join(";"));
+  const lines = presence().map(s => [new Date(s.start).toISOString(), s.end ? new Date(s.end).toISOString() : "", s.end ? Math.round((s.end - s.start) / 60000) : ""].join(";"));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["debut;fin;minutes\n" + lines.join("\n")], {type: "text/csv"}));
   a.download = "mes-heures.csv"; a.click();
@@ -519,6 +515,7 @@ async function loadRuns() {
   } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + link; }
   loaded = true;
   renderLive();
+  renderSuivi();
   // Pas de rafraichissement pendant qu'une heure est en cours de saisie.
   if (!$("schedDays").contains(document.activeElement)) renderPlanning();
 }
