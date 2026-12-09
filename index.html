@@ -102,7 +102,7 @@ input:focus{border-color:var(--accent);outline:none}
 .chip{display:inline-flex;align-items:center;gap:4px;background:var(--sunken);border-radius:999px;padding:4px 4px 4px 11px;font-size:.85rem}
 .chip button{border:0;background:none;width:22px;height:22px;border-radius:50%;cursor:pointer;color:var(--muted)}
 .chip button:hover{background:var(--line);color:var(--ink)}
-.disabled-block{opacity:.45;pointer-events:none}
+.disabled-block{opacity:.5}
 
 /* Reglages */
 .field{display:grid;gap:6px;margin-bottom:14px}
@@ -170,7 +170,7 @@ input:focus{border-color:var(--accent);outline:none}
       <div class="row">
         <div>
           <h2 style="margin:0">Lancements automatiques</h2>
-          <div class="muted small">Le même horaire chaque semaine.</div>
+          <div class="muted small">Coupez-les ici pour tout mettre en pause.</div>
         </div>
         <label class="switch"><input type="checkbox" id="schedOn" aria-label="Activer les lancements automatiques"><span></span></label>
       </div>
@@ -184,19 +184,19 @@ input:focus{border-color:var(--accent);outline:none}
       <div class="card">
         <div class="card-head">
           <h2>Horaires</h2>
-          <button class="btn ghost small" id="copyMon">Copier lundi → vendredi</button>
+          <div class="week-nav">
+            <button class="btn ghost icon-btn" id="pPrev" aria-label="Semaine précédente">‹</button>
+            <strong id="pWeek"></strong>
+            <button class="btn ghost icon-btn" id="pNext" aria-label="Semaine suivante">›</button>
+          </div>
         </div>
         <div class="days" id="schedDays"></div>
         <div class="muted small" id="schedTotal" style="margin-top:10px"></div>
-      </div>
-
-      <div class="card">
-        <h2>Jours exclus</h2>
-        <div class="row">
-          <input type="date" id="skipDate" aria-label="Date à exclure" style="flex:1">
-          <button class="btn" id="skipAdd">Exclure</button>
+        <div class="chips" style="margin-top:14px">
+          <button class="btn small" id="copyPrev">Reprendre la semaine précédente</button>
+          <button class="btn small" id="copyMon">Copier lundi → vendredi</button>
+          <button class="btn ghost small" id="clearWeek">Vider la semaine</button>
         </div>
-        <div class="chips" id="skipList"></div>
       </div>
     </div>
   </section>
@@ -241,15 +241,21 @@ const $ = id => document.getElementById(id);
 let data = {quota: 20, sessions: []}, offset = 0;
 try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch {}
 data.sessions ||= [];
-if (!data.schedule) {
-  // Reprise de l'ancien planning par semaine (le plus recent), sinon horaire vide.
-  const weeks = Object.keys(data.plans || {}).sort(), last = weeks.length ? data.plans[weeks.at(-1)] : null;
-  data.schedule = {active: !!last?.active, skip: [], days: NAMES.map((_, i) => {
-    const d = last?.days?.[i];
-    return {on: !!(d && !d.off && d.start && d.end && d.start < d.end), start: d?.start || "09:00", end: d?.end || "17:00"};
-  })};
+// Planning : un par semaine (cle = date du lundi), plus un interrupteur general.
+if (!data.auto) {
+  data.auto = {active: false, weeks: {}};
+  // Reprise de la toute premiere version (data.plans : un planning par semaine).
+  for (const [k, p] of Object.entries(data.plans || {})) {
+    if (p?.active) data.auto.active = true;
+    data.auto.weeks[k] = {days: NAMES.map((_, i) => {
+      const d = p?.days?.[i];
+      return {on: !!(p?.active && d && !d.off && d.start && d.end && d.start < d.end), start: d?.start || "09:00", end: d?.end || "17:00"};
+    })};
+  }
 }
-const S = data.schedule;
+delete data.schedule;
+const A = data.auto;
+const blankWeek = () => ({days: NAMES.map(() => ({on: false, start: "09:00", end: "17:00"}))});
 const persist = () => localStorage.setItem(KEY, JSON.stringify(data));
 
 // ---------- Outils ----------
@@ -317,12 +323,16 @@ $("csv").onclick = () => {
 };
 
 // ---------- Planning ----------
+let pOffset = 0;
+const weekOf = d => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return iso(m); };
+const curWeek = () => (A.weeks[iso(monday(pOffset))] ||= blankWeek());
 function nextLaunch() {
-  if (!S.active) return null;
+  if (!A.active) return null;
   const now = new Date();
-  for (let k = 0; k < 15; k++) {
-    const d = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), k), i = (d.getDay() + 6) % 7, day = S.days[i];
-    if (!day.on || day.start >= day.end || S.skip.includes(iso(d))) continue;
+  for (let k = 0; k < 60; k++) {
+    const d = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), k), i = (d.getDay() + 6) % 7;
+    const day = A.weeks[weekOf(d)]?.days?.[i];
+    if (!day?.on || day.start >= day.end) continue;
     for (const [t, label] of [[day.start, "Début"], [day.end, "Fin"]]) {
       const at = new Date(d); at.setHours(0, mins(t), 0, 0);
       if (at > now) return {at, label, k};
@@ -331,11 +341,14 @@ function nextLaunch() {
   return null;
 }
 function renderPlanning() {
-  $("schedOn").checked = S.active;
-  $("schedBody").classList.toggle("disabled-block", !S.active);
-  $("schedDays").innerHTML = S.days.map((d, i) => `
+  const W = curWeek(), first = monday(pOffset);
+  $("schedOn").checked = A.active;
+  $("schedBody").classList.toggle("disabled-block", !A.active);
+  $("pWeek").textContent = pOffset === 0 ? "Cette semaine" : pOffset === 1 ? "Semaine prochaine" : `${dShort(first)} – ${dShort(addDays(first, 6))}`;
+  $("pPrev").disabled = pOffset <= 0;
+  $("schedDays").innerHTML = W.days.map((d, i) => `
     <div class="day${d.on ? "" : " off"}" data-i="${i}">
-      <span class="name">${NAMES[i]}</span>
+      <span class="name">${NAMES[i]}<br><span class="muted small" style="font-weight:400">${dShort(addDays(first, i))}</span></span>
       <label class="switch"><input type="checkbox" data-k="on" ${d.on ? "checked" : ""} aria-label="Activer le ${FULL[i]}"><span></span></label>
       <div class="times">
         <input type="time" data-k="start" value="${d.start}" ${d.on ? "" : "disabled"} aria-label="Début le ${FULL[i]}">
@@ -344,26 +357,32 @@ function renderPlanning() {
       </div>
       <span class="dur">${!d.on ? "Repos" : d.start < d.end ? fmt((mins(d.end) - mins(d.start)) * 60000) : "Horaire invalide"}</span>
     </div>`).join("");
-  const total = S.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0);
-  $("schedTotal").textContent = `Total prévu : ${fmt(total * 60000)} par semaine (objectif ${data.quota} h).`;
-  const today = iso(new Date());
-  S.skip = S.skip.filter(x => x >= today).sort();
-  $("skipList").innerHTML = S.skip.map(x => `<span class="chip">${new Date(x + "T12:00").toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"})}<button data-skip="${x}" aria-label="Retirer le ${x}">✕</button></span>`).join("")
-    || `<span class="muted small">Aucun jour exclu.</span>`;
+  const total = W.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0);
+  $("schedTotal").textContent = total ? `Total prévu : ${fmt(total * 60000)} (objectif ${data.quota} h).` : "Rien de prévu cette semaine : activez les jours voulus.";
+  renderNext();
+}
+function renderNext() {
   const n = nextLaunch();
-  $("nextText").textContent = !n ? "Aucun lancement prévu" : `${n.label} · ${n.k === 0 ? "aujourd'hui" : n.k === 1 ? "demain" : n.at.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "short"})} à ${hm(n.at)}`;
+  $("nextText").textContent = !A.active ? "En pause" : !n ? "Aucun lancement prévu"
+    : `${n.label} · ${n.k === 0 ? "aujourd'hui" : n.k === 1 ? "demain" : n.at.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "short"})} à ${hm(n.at)}`;
 }
 function schedChanged() { persist(); renderPlanning(); queueSync(); }
-$("schedOn").onchange = e => { S.active = e.target.checked; schedChanged(); };
+$("schedOn").onchange = e => { A.active = e.target.checked; schedChanged(); };
 $("schedDays").onchange = e => {
   const row = e.target.closest(".day"), k = e.target.dataset.k; if (!row || !k) return;
-  const d = S.days[row.dataset.i];
+  const d = curWeek().days[row.dataset.i];
   if (k === "on") d.on = e.target.checked; else if (e.target.value) d[k] = e.target.value;
   schedChanged();
 };
-$("copyMon").onclick = () => { const m = S.days[0]; for (let i = 1; i < 5; i++) S.days[i] = {...m}; schedChanged(); };
-$("skipAdd").onclick = () => { const v = $("skipDate").value; if (v && !S.skip.includes(v)) { S.skip.push(v); $("skipDate").value = ""; schedChanged(); } };
-$("skipList").onclick = e => { const v = e.target.dataset.skip; if (v) { S.skip = S.skip.filter(x => x !== v); schedChanged(); } };
+$("pPrev").onclick = () => { if (pOffset > 0) { pOffset--; renderPlanning(); } };
+$("pNext").onclick = () => { pOffset++; renderPlanning(); };
+$("copyMon").onclick = () => { const W = curWeek(), m = W.days[0]; for (let i = 1; i < 5; i++) W.days[i] = {...m}; schedChanged(); };
+$("copyPrev").onclick = () => {
+  const prev = A.weeks[iso(monday(pOffset - 1))];
+  if (!prev) { alert("Aucun planning la semaine précédente."); return; }
+  A.weeks[iso(monday(pOffset))] = structuredClone(prev); schedChanged();
+};
+$("clearWeek").onclick = () => { if (confirm("Vider les horaires de cette semaine ?")) { A.weeks[iso(monday(pOffset))] = blankWeek(); schedChanged(); } };
 
 // ---------- Synchronisation GitHub ----------
 let syncTimer;
@@ -374,7 +393,10 @@ async function sync() {
   if (!token) { setPill("Jeton manquant", "warn"); return; }
   const url = `https://api.github.com/repos/${REPO}/contents/planning.json`;
   const headers = {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json"};
-  const body = JSON.stringify({timezone: "Europe/Paris", active: S.active, days: S.days, skip: S.skip}, null, 2) + "\n";
+  // On n'envoie que les semaines en cours et a venir qui ont au moins un jour prevu.
+  const thisWeek = iso(monday(0)), weeks = {};
+  for (const [k, w] of Object.entries(A.weeks)) if (k >= thisWeek && w.days.some(d => d.on)) weeks[k] = w;
+  const body = JSON.stringify({timezone: "Europe/Paris", active: A.active, weeks}, null, 2) + "\n";
   setPill("Synchronisation…");
   try {
     const cur = await fetch(url + "?ref=main", {headers, cache: "no-store"});
@@ -420,7 +442,7 @@ renderSuivi();
 renderPlanning();
 if (data.lastSync) setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok");
 else if (!localStorage.getItem(TOKEN_KEY)) setPill("Jeton manquant", "warn");
-setInterval(() => { renderSuivi(); if (!$("panel-planning").hidden) renderPlanning(); }, 15000);
+setInterval(() => { renderSuivi(); renderNext(); }, 15000);
 </script>
 </body>
 </html>

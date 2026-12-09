@@ -4,11 +4,12 @@
 - Lancement planifie (toutes les 10 min) : on prend le dernier evenement du jour
   dont l'heure est passee (debut -> bash1, fin -> bash2), s'il n'a pas deja ete fait.
 
-Format de planning.json :
+Format de planning.json (un planning par semaine, cle = date du lundi) :
   {"timezone": "Europe/Paris", "active": true,
-   "days": [{"on": true, "start": "09:00", "end": "17:00"}, ...7 jours, lundi d'abord],
-   "skip": ["2026-12-25", ...]}
-(L'ancien format {"weeks": {"AAAA-MM-JJ": {"active", "days"}}} reste accepte.)
+   "weeks": {"2026-12-07": {"days": [{"on": true, "start": "09:00", "end": "17:00"},
+                                     ...7 jours, lundi d'abord]}}}
+(Les anciens formats restent acceptes : jours avec "off", semaines avec "active",
+ ou un planning unique "days" + "skip" repete chaque semaine.)
 
 Ecrit `script` et `key` dans GITHUB_OUTPUT (vides = rien a lancer).
 """
@@ -28,22 +29,21 @@ def output(script="", key=""):
 
 def today_hours(planning, now):
     """Renvoie (debut, fin) du jour, ou None si rien n'est prevu aujourd'hui."""
-    if "days" in planning:  # planning type, repete chaque semaine
-        if not planning.get("active") or now.date().isoformat() in planning.get("skip", []):
-            return None
-        days = planning["days"]
-        day = days[now.weekday()] if now.weekday() < len(days) else None
-        if not day or not day.get("on"):
-            return None
-    else:  # ancien format : un planning par semaine
+    if planning.get("active") is False:  # interrupteur general coupe
+        return None
+    if "weeks" in planning:  # un planning par semaine
         monday = (now - timedelta(days=now.weekday())).date().isoformat()
-        week = planning.get("weeks", {}).get(monday) or {}
-        if not week.get("active"):
+        week = planning["weeks"].get(monday) or {}
+        if week.get("active") is False:
             return None
         days = week.get("days") or []
-        day = days[now.weekday()] if now.weekday() < len(days) else None
-        if not day or day.get("off"):
+    else:  # ancien format : planning unique repete chaque semaine
+        if now.date().isoformat() in planning.get("skip", []):
             return None
+        days = planning.get("days") or []
+    day = days[now.weekday()] if now.weekday() < len(days) else None
+    if not day or not day.get("on", not day.get("off", False)):
+        return None
     start, end = day.get("start"), day.get("end")
     if not start or not end or start >= end:
         return None
