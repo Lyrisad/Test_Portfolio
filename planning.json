@@ -1,0 +1,42 @@
+{
+  "timezone": "Europe/Paris",
+  "active": false,
+  "days": [
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    },
+    {
+      "on": false,
+      "start": "09:00",
+      "end": "17:00"
+    }
+  ],
+  "skip": []
+}
