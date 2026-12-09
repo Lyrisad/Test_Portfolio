@@ -52,8 +52,11 @@ def today_hours(planning, now):
 
 def main():
     # Lancement manuel (bash1/bash2). "auto" = appel du reveil externe : on suit le planning.
+    # Le lancement manuel est note lui aussi (pour le journal de la page).
     if os.environ.get("EVENT") == "workflow_dispatch" and os.environ.get("INPUT") != "auto":
-        return output(os.environ.get("INPUT") or "bash1")
+        script = os.environ.get("INPUT") or "bash1"
+        today = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
+        return output(script, f"{today}-{script}")
 
     try:
         with open("planning.json", encoding="utf-8-sig") as f:

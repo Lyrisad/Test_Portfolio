@@ -67,6 +67,7 @@ jobs:
           SCRIPT_EMAIL: ${{ secrets.SCRIPT_EMAIL }}
           SCRIPT_PASSWORD: ${{ secrets.SCRIPT_PASSWORD }}
         run: |
+          echo "STARTED=$(TZ=Europe/Paris date -Iseconds)" >> "$GITHUB_ENV"
           if [ -z "$SCRIPT_EMAIL" ] || [ -z "$SCRIPT_PASSWORD" ]; then
             echo "::error::Ajoutez les secrets SCRIPT_EMAIL et SCRIPT_PASSWORD"
             exit 1
@@ -80,9 +81,11 @@ jobs:
         if: always() && needs.plan.outputs.key != '' && steps.script.outcome != 'skipped'
         env:
           KEY: ${{ needs.plan.outputs.key }}
+          RESULT: ${{ steps.script.outcome }}
         run: |
+          # Une ligne par lancement : cle, heure de debut, resultat (lus par la page).
           mkdir -p .github/state
-          echo "$KEY" >> .github/state/done.txt
+          echo "$KEY ${STARTED:-$(TZ=Europe/Paris date -Iseconds)} $RESULT" >> .github/state/done.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .github/state/done.txt
