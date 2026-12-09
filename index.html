@@ -293,11 +293,11 @@ const iso = d => d.toLocaleDateString("sv-SE");
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 function monday(off = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * off); return d; }
 // Presences calculees a partir du journal des lancements : une entree reussie,
-// puis la sortie reussie suivante (une entree refaite remplace la precedente).
+// jusqu'a la sortie reussie suivante (une entree refaite alors qu'on est deja entre ne change rien).
 function presence() {
   const out = []; let open = null;
   for (const l of launches.filter(l => l.at && (!l.result || l.result === "success")).sort((a, b) => a.at - b.at)) {
-    if (l.enter) open = l.at;
+    if (l.enter) open ??= l.at;
     else if (open) { out.push({start: open, end: l.at}); open = null; }
   }
   if (open) out.push({start: open, end: null});
@@ -534,15 +534,17 @@ function renderLive() {
   } else if (last?.enter) {
     const failed = last.result && last.result !== "success";
     dot.className = failed ? "dot err" : "dot in";
+    const since = presence().find(s => !s.end)?.start || last.at;
     title.textContent = failed ? "L'entrée a échoué" : "Vous êtes entré";
-    sub.textContent = last.at ? `Depuis ${dayLabel(last.at)} à ${hm(last.at)}` : `Depuis ${dayLabel(last.date + "T12:00")}`;
-    if (last.at && !failed) { timer.hidden = false; timer.textContent = dur(Date.now() - last.at); }
+    sub.textContent = since ? `Depuis ${dayLabel(since)} à ${hm(since)}` : `Depuis ${dayLabel(last.date + "T12:00")}`;
+    if (since && !failed) { timer.hidden = false; timer.textContent = dur(Date.now() - since); }
   } else if (last && last.date === today) {
     const failed = last.result && last.result !== "success";
-    const entry = launches.filter(l => l.date === today && l.enter).at(-1);
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const day = spent(+d0, +addDays(d0, 1));
     dot.className = failed ? "dot err" : "dot";
     title.textContent = failed ? "La sortie a échoué" : "Vous êtes sorti";
-    sub.textContent = (last.at ? `Aujourd'hui à ${hm(last.at)}` : "Aujourd'hui") + (entry?.at && last.at ? ` · présent ${dur(last.at - entry.at).replace(/ \d+ s$/, "")}` : "");
+    sub.textContent = (last.at ? `Aujourd'hui à ${hm(last.at)}` : "Aujourd'hui") + (day ? ` · présent ${fmt(day)} aujourd'hui` : "");
   } else {
     const n = nextLaunch();
     dot.className = "dot";
