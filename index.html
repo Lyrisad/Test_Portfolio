@@ -174,6 +174,9 @@ a{color:var(--accent)}
 #spInfo{font-family:var(--mono);font-size:.8rem;line-height:1.6}
 #spInfo b{color:var(--accent);font-weight:400}
 #spInfo .warn{color:var(--warn)}
+#spInfo .sp-days{display:grid;grid-template-columns:auto auto 1fr;gap:2px 12px;margin-top:6px}
+#spInfo .sp-days span:nth-child(3n+1){color:var(--accent)}
+#spInfo .sp-days span:nth-child(3n){color:var(--muted)}
 input[type=time],input[type=date],input[type=number],input[type=password],input[type=text],input[type=email]{background:rgba(0,0,0,.45);border:1px solid var(--line);padding:7px 9px;min-width:0;font-family:var(--mono);border-radius:0}
 input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 1px var(--accent),0 0 12px rgba(0,240,255,.35)}
 input[type=checkbox]{accent-color:var(--accent)}
@@ -377,12 +380,20 @@ html,body{overscroll-behavior-y:contain}
         </div>
         <div class="spread" id="spread" hidden>
           <div class="spread-row">
-            <label>Entrée à <input type="time" id="spStart" value="09:00"></label>
+            <label class="check"><input type="checkbox" id="spRand"> 🎲 Aléatoire</label>
+          </div>
+          <div class="spread-row">
+            <label><span id="spStartL">Entrée à</span> <input type="time" id="spStart" value="09:00"></label>
+            <label id="spRangeL" hidden>et <input type="time" id="spStart2" value="10:00"></label>
+          </div>
+          <div class="spread-row">
+            <label>Sortie max <input type="time" id="spMax" value="20:00"></label>
             <label>Objectif <input type="number" id="spGoal" min="1" max="100" step="0.5"> h</label>
           </div>
           <div id="spInfo"></div>
           <div class="chips">
             <button class="btn primary small" id="spApply">Appliquer</button>
+            <button class="btn small" id="spReroll" hidden>🎲 Relancer</button>
             <button class="btn ghost small" id="spCancel">Annuler</button>
           </div>
         </div>
@@ -571,16 +582,22 @@ function renderPlanning() {
   $("schedTotal").textContent = `${fmt(total * 60000)} / ${data.quota} h`;
   $("schedTotal").className = total >= goal ? "ok" : "";
   $("planFill").style.width = Math.min(100, total / goal * 100) + "%";
-  if (!$("spread").hidden) spreadPreview();
+
   renderTemplates();
   renderNext();
 }
 // ---------- Repartir le quota ----------
-// Repartit l'objectif (moins ce qui est deja fait cette semaine) sur les jours actives
-// restants, avec la meme heure d'entree ; la sortie est calculee (arrondie aux 5 min).
+// Repartit l'objectif (moins ce qui est deja fait cette semaine) sur les jours actives restants.
+// Mode normal : meme entree chaque jour. Mode aleatoire : entree tiree dans une fourchette et
+// durees qui varient (+/- 18 %), total exact. Aucune sortie apres "Sortie max" (20:00 par defaut).
+const toHM = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+let spreadDraft = null;
 function spreadPlan() {
   const W = curWeek(), first = monday(pOffset), d0 = new Date(); d0.setHours(0, 0, 0, 0);
-  const today = iso(d0), goalH = Number($("spGoal").value) || data.quota, start = $("spStart").value || "09:00";
+  const today = iso(d0), goalH = Number($("spGoal").value) || data.quota;
+  const rnd = $("spRand").checked, start = $("spStart").value || "09:00";
+  const lo = mins(start), hi = rnd ? Math.max(lo, mins($("spStart2").value || start)) : lo;
+  const maxEnd = mins($("spMax").value || "20:00");
   // Aujourd'hui ne compte que si l'heure d'entree n'est pas encore passee ;
   // sinon ses heures deja faites sont deduites et on repartit sur les jours suivants.
   const nowHM = new Date().toTimeString().slice(0, 5), todayOk = pOffset === 0 ? start > nowHM : true;
@@ -590,35 +607,67 @@ function spreadPlan() {
   });
   const done = pOffset === 0 ? spent(+first, todayOk ? +d0 : Date.now()) : 0;
   const remaining = Math.max(0, goalH * 60 - Math.floor(done / 60000));
-  const per = targets.length ? Math.ceil(remaining / targets.length / 5) * 5 : 0;
-  const endMin = mins(start) + per;
-  const end = `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
-  return {targets, done, remaining, per, start, end, tooLong: endMin > 23 * 60 + 59, goalH};
+  const res = {targets, done, remaining, goalH, rnd, maxEnd, days: [], impossible: false};
+  if (!targets.length || !remaining) return res;
+  const n = targets.length, sum = a => a.reduce((s, x) => s + x, 0);
+
+  let durs;
+  if (!rnd) durs = targets.map(() => Math.ceil(remaining / n / 5) * 5);
+  else {
+    const w = targets.map(() => 1 + (Math.random() * 2 - 1) * 0.18), sw = sum(w);
+    durs = w.map(x => Math.floor(remaining * x / sw));
+    for (let k = 0, diff = remaining - sum(durs); diff > 0; k = (k + 1) % n, diff--) durs[k]++;
+  }
+  // Aucun jour ne peut depasser la sortie max : le surplus est reporte sur les autres jours.
+  const cap = maxEnd - lo;
+  for (let it = 0; it < 20; it++) {
+    let over = 0;
+    durs = durs.map(d => d > cap ? (over += d - cap, cap) : d);
+    if (!over) break;
+    const free = durs.map(d => cap - d), totalFree = sum(free);
+    if (totalFree < over) { res.impossible = true; break; }
+    durs = durs.map((d, k) => d + Math.ceil(over * free[k] / totalFree));
+  }
+  if (cap <= 0 || durs.some(d => d > cap)) res.impossible = true;
+  res.days = targets.map((i, k) => {
+    const d = durs[k], latest = Math.max(lo, Math.min(hi, maxEnd - d));
+    const s = rnd ? lo + Math.floor(Math.random() * (latest - lo + 1)) : lo;
+    return {i, start: toHM(s), end: toHM(s + d), dur: d};
+  });
+  return res;
 }
 function spreadPreview() {
-  const p = spreadPlan(), names = p.targets.map(i => NAMES[i]).join(", ");
+  const rnd = $("spRand").checked;
+  $("spRangeL").hidden = !rnd; $("spReroll").hidden = !rnd;
+  $("spStartL").textContent = rnd ? "Entrée entre" : "Entrée à";
+  const p = spreadPlan(); spreadDraft = p;
   let html = p.done ? `Déjà fait cette semaine : <b>${fmt(p.done)}</b><br>` : "";
   if (!p.targets.length) html += `<span class="warn">Activez d'abord les jours voulus (touchez leur nom).</span>`;
   else if (!p.remaining) html += `<span class="warn">Objectif de ${p.goalH} h déjà atteint cette semaine.</span>`;
-  else if (p.tooLong) html += `<span class="warn">Trop d'heures par jour (${fmt(p.per * 60000)}) : activez plus de jours ou avancez l'entrée.</span>`;
-  else html += `Reste <b>${fmt(p.remaining * 60000)}</b> sur ${p.targets.length} jour${p.targets.length > 1 ? "s" : ""} (${names})<br>`
-    + `→ <b>${fmt(p.per * 60000)}</b> par jour : entrée <b>${p.start}</b>, sortie <b>${p.end}</b>`;
+  else if (p.impossible) html += `<span class="warn">Impossible de faire ${fmt(p.remaining * 60000)} sur ${p.targets.length} jour${p.targets.length > 1 ? "s" : ""} sans sortir après ${toHM(p.maxEnd)} : activez plus de jours ou avancez l'entrée.</span>`;
+  else html += `Reste <b>${fmt(p.remaining * 60000)}</b> sur ${p.targets.length} jour${p.targets.length > 1 ? "s" : ""}, sortie au plus tard <b>${toHM(p.maxEnd)}</b> :`
+    + `<div class="sp-days">${p.days.map(d => `<span>${NAMES[d.i]}</span><span>${d.start} → ${d.end}</span><span>${fmt(d.dur * 60000)}</span>`).join("")}</div>`;
   $("spInfo").innerHTML = html;
-  $("spApply").disabled = !p.targets.length || !p.remaining || p.tooLong;
+  $("spApply").disabled = !p.targets.length || !p.remaining || p.impossible;
 }
 $("spreadBtn").onclick = () => {
   const sp = $("spread"); sp.hidden = !sp.hidden; if (sp.hidden) return;
-  const W = curWeek(), firstOn = W.days.find(d => d.on);
-  $("spStart").value = firstOn?.start || "09:00";
+  const pr = data.spreadPrefs || {}, firstOn = curWeek().days.find(d => d.on);
+  $("spRand").checked = !!pr.rnd;
+  $("spStart").value = pr.start || firstOn?.start || "09:00";
+  $("spStart2").value = pr.start2 || "10:00";
+  $("spMax").value = pr.max || "20:00";
   $("spGoal").value = data.quota;
   spreadPreview();
 };
-$("spStart").oninput = $("spGoal").oninput = spreadPreview;
+["spRand", "spStart", "spStart2", "spMax", "spGoal"].forEach(id => $(id).oninput = $(id).onchange = spreadPreview);
+$("spReroll").onclick = spreadPreview;
 $("spCancel").onclick = () => { $("spread").hidden = true; };
 $("spApply").onclick = () => {
-  const p = spreadPlan(), W = curWeek();
-  if (!p.targets.length || !p.remaining || p.tooLong) return;
-  for (const i of p.targets) { W.days[i].start = p.start; W.days[i].end = p.end; }
+  const p = spreadDraft, W = curWeek();
+  if (!p || !p.days.length || p.impossible) return;
+  for (const d of p.days) { W.days[d.i].start = d.start; W.days[d.i].end = d.end; }
+  data.spreadPrefs = {rnd: $("spRand").checked, start: $("spStart").value, start2: $("spStart2").value, max: $("spMax").value};
   $("spread").hidden = true; schedChanged();
 };
 
