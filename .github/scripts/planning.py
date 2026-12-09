@@ -1,7 +1,7 @@
 """Choisit le script a lancer d'apres planning.json (ecrit par index.html).
 
 - Lancement manuel : on prend le script choisi dans le menu.
-- Lancement planifie (toutes les 10 min) : on prend le dernier evenement du jour
+- Lancement planifie (cron GitHub, ou reveil externe avec script=auto) : on prend le dernier evenement du jour
   dont l'heure est passee (debut -> bash1, fin -> bash2), s'il n'a pas deja ete fait.
 
 Format de planning.json (un planning par semaine, cle = date du lundi) :
@@ -51,7 +51,8 @@ def today_hours(planning, now):
 
 
 def main():
-    if os.environ.get("EVENT") == "workflow_dispatch":
+    # Lancement manuel (bash1/bash2). "auto" = appel du reveil externe : on suit le planning.
+    if os.environ.get("EVENT") == "workflow_dispatch" and os.environ.get("INPUT") != "auto":
         return output(os.environ.get("INPUT") or "bash1")
 
     try:

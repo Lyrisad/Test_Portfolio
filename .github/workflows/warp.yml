@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       script:
-        description: Bash a lancer
+        description: "Bash a lancer (auto = suivre le planning)"
         type: choice
-        options: [bash1, bash2]
+        options: [bash1, bash2, auto]
         default: bash1
   schedule:
     # Toutes les 10 minutes ; GitHub peut prendre du retard, ce n'est pas grave.
