@@ -51,7 +51,9 @@ button,input,select{font:inherit;color:inherit}
 @media (max-width:600px) and (display-mode:standalone){.app{padding-top:calc(env(safe-area-inset-top) + 52px)}}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 header h1{font:700 1.25rem/1 var(--display);margin:0;letter-spacing:.06em;text-transform:uppercase}
-.brand{display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+header .pill{flex:none}
+@media (max-width:400px){header h1{font-size:1.05rem;letter-spacing:.03em}.brand img{width:30px;height:30px}}
 .brand img{flex:none;width:34px;height:34px;filter:drop-shadow(0 0 6px rgba(0,240,255,.55))}
 .sysline{font:.72rem var(--mono);color:var(--muted);letter-spacing:.08em;margin:0 0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sysline b{color:var(--accent);font-weight:400}
@@ -246,7 +248,7 @@ html,body{overscroll-behavior-y:contain}
 <div class="app" id="app" hidden>
   <header>
     <h1 class="brand"><img src="icons/icon-192.png" alt="" width="34" height="34"><span class="glitch" data-text="TunnelLauncher">TunnelLauncher</span></h1>
-    <span id="syncPill" class="pill">Non synchronisé</span>
+    <span id="syncPill" class="pill">Non sync</span>
   </header>
   <p class="sysline">NODE <b>ONLINE</b> // CANAL <b>CLOUDFLARE WARP</b> // CHIFFREMENT <b>AES-256</b></p>
 
@@ -568,7 +570,11 @@ $("clearWeek").onclick = () => { if (confirm("Vider les horaires de cette semain
 
 // ---------- Synchronisation GitHub ----------
 let syncTimer, dirty = false;
-function setPill(text, cls = "") { $("syncPill").textContent = text; $("syncPill").className = "pill " + cls; }
+function setPill(text, cls = "") {
+  // Version courte pour l'en-tete (le texte complet reste en info-bulle).
+  $("syncPill").title = text;
+  text = text.replace(/^Synchronisé à /, "Sync ").replace("Modifications en attente", "En attente").replace("Synchronisation…", "Sync…").replace("Non synchronisé", "Non sync");
+  $("syncPill").textContent = text; $("syncPill").className = "pill " + cls; }
 function queueSync() { dirty = true; clearTimeout(syncTimer); setPill("Modifications en attente", "warn"); syncTimer = setTimeout(sync, 1200); }
 // Recupere le planning enregistre sur GitHub (pour le retrouver sur tous les appareils).
 async function pull() {
