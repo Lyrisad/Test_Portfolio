@@ -75,6 +75,37 @@ jobs:
           echo "::notice::Lancement de $CHOIX.sh"
           bash "$CHOIX.sh"
 
+      # Notification telephone (appli ntfy) ; ignoree si le secret NTFY_TOPIC n'existe pas.
+      - name: Notifier le telephone
+        if: always() && steps.script.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          CHOIX: ${{ needs.plan.outputs.script }}
+          RESULT: ${{ steps.script.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$NTFY_TOPIC" ] && { echo "Pas de secret NTFY_TOPIC : pas de notification."; exit 0; }
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          enter = os.environ["CHOIX"] == "bash1"
+          ok = os.environ["RESULT"] == "success"
+          what = "Entrée" if enter else "Sortie"
+          now = datetime.now(ZoneInfo("Europe/Paris")).strftime("%H:%M")
+          body = {
+              "topic": os.environ["NTFY_TOPIC"],
+              "title": f"{what} {'réussie' if ok else 'ÉCHOUÉE'}",
+              "message": (f"{what} faite à {now}." if ok else f"{what} a échoué à {now}. Touchez pour voir le détail."),
+              "tags": ["white_check_mark" if ok else "x", "arrow_right" if enter else "door"],
+              "priority": 3 if ok else 5,
+              "click": os.environ["RUN_URL"],
+          }
+          req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+          print(urllib.request.urlopen(req, timeout=20).status)
+          EOF
+
       # Note le lancement planifie (meme s'il a echoue) pour ne pas le refaire
       # toutes les 10 minutes.
       - name: Noter le lancement
