@@ -252,14 +252,15 @@ input[type=checkbox]{accent-color:var(--accent)}
 
 /* Sequence de demarrage */
 #boot{position:fixed;inset:0;z-index:100;background:#05050a;display:flex;flex-direction:column;justify-content:center;padding:24px;
-  padding-top:calc(env(safe-area-inset-top) + 24px);cursor:pointer;transition:opacity .35s}
+  padding-top:calc(env(safe-area-inset-top) + 24px);transition:opacity .35s}
 #boot.out{opacity:0}
 #bootLog{margin:0 auto;width:100%;max-width:560px;font:.82rem/1.7 var(--mono);color:var(--accent);white-space:pre-wrap;text-shadow:0 0 8px rgba(0,240,255,.5)}
 #bootLog .ok{color:var(--ok)}#bootLog .warn{color:var(--accent2)}#bootLog .dim{color:var(--muted)}
 #bootLog .big{display:block;margin-top:10px;font:700 1.05rem var(--display);letter-spacing:.18em;color:var(--ok);text-shadow:0 0 14px rgba(57,255,136,.7)}
 #bootLog:after{content:"\2588";animation:bootCur 1s steps(1) infinite}
 @keyframes bootCur{50%{opacity:0}}
-.boot-skip{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:0;right:0;text-align:center;font:.66rem var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+#bootNext{display:block;margin:28px auto 0;width:100%;max-width:560px;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s}
+#bootNext.show{opacity:1;transform:none}
 
 /* Onglet Cron */
 .cron-job{display:grid!important;grid-template-columns:1fr auto;gap:2px 10px}
@@ -344,7 +345,7 @@ html,body{overscroll-behavior-y:contain}
   </div>
 </div>
 
-<div id="boot" hidden aria-hidden="true"><pre id="bootLog"></pre><span class="boot-skip">Touchez pour passer</span></div>
+<div id="boot" hidden aria-hidden="true"><pre id="bootLog"></pre><button class="btn primary" id="bootNext" hidden>Suivant ›</button></div>
 <div class="app" id="app" hidden>
   <header>
     <h1 class="brand"><img src="icons/icon-192.png" alt="" width="34" height="34"><span class="glitch" data-text="TunnelLauncher">TunnelLauncher</span></h1>
@@ -1385,7 +1386,7 @@ $("lForm").onsubmit = async e => {
 $("lReset").onclick = () => showLogin(loginMode === "reset" ? "login" : "reset");
 $("logout").onclick = () => { if (confirm("Se déconnecter de cet appareil ?")) { Auth.logout(); location.reload(); } };
 
-// ---------- Sequence de demarrage (une fois par session, touchez pour passer) ----------
+// ---------- Sequence de demarrage (une fois par session, fermee par "Suivant") ----------
 function bootSequence() {
   if (sessionStorage.getItem("tl-booted") || matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
   sessionStorage.setItem("tl-booted", "1");
@@ -1402,19 +1403,20 @@ function bootSequence() {
   ];
   box.hidden = false;
   return new Promise(done => {
-    let stop = false;
-    const end = () => { if (stop) return; stop = true; box.classList.add("out"); setTimeout(() => { box.hidden = true; box.classList.remove("out"); done(); }, 350); };
-    box.onclick = end;
+    const next = $("bootNext");
+    // L'ecran reste affiche jusqu'a l'appui sur "Suivant" (qui n'apparait qu'a la fin de l'animation).
+    next.onclick = () => { next.onclick = null; box.classList.add("out");
+      setTimeout(() => { box.hidden = true; box.classList.remove("out"); next.hidden = true; next.classList.remove("show"); done(); }, 350); };
     (async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       for (const [cls, text, status] of lines) {
-        if (stop) return;
         const el = document.createElement("span"); el.className = cls; log.append(el);
-        for (let i = 0; i < text.length && !stop; i += 3) { el.textContent = text.slice(0, i + 3); await wait(12); }
+        for (let i = 0; i < text.length; i += 3) { el.textContent = text.slice(0, i + 3); await wait(12); }
         if (status) { await wait(140); const s = document.createElement("span"); s.className = status[0]; s.textContent = status[1]; log.append(s); }
         log.append("\n"); await wait(70);
       }
-      await wait(550); end();
+      await wait(300);
+      next.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add("show"))); next.focus();
     })();
   });
 }
