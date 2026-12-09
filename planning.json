@@ -81,5 +81,43 @@
       ]
     }
   },
-  "templates": {}
+  "templates": {
+    "Semaine type": [
+      {
+        "on": true,
+        "start": "10:30",
+        "end": "17:23"
+      },
+      {
+        "on": true,
+        "start": "10:28",
+        "end": "17:16"
+      },
+      {
+        "on": true,
+        "start": "09:51",
+        "end": "17:41"
+      },
+      {
+        "on": true,
+        "start": "11:30",
+        "end": "18:51"
+      },
+      {
+        "on": true,
+        "start": "10:26",
+        "end": "16:34"
+      },
+      {
+        "on": false,
+        "start": "09:00",
+        "end": "17:00"
+      },
+      {
+        "on": false,
+        "start": "09:00",
+        "end": "17:00"
+      }
+    ]
+  }
 }
