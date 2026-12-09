@@ -584,7 +584,7 @@ function renderPresences(first, end) {
   $("log").innerHTML = `<div class="pres-scale">${ticks.join("")}</div>${days}
     <div class="pres-foot"><span>Jours actifs<b>${totals.length}</b></span><span>Moyenne / jour<b>${fmt(sum / totals.length)}</b></span><span>Plus longue<b>${fmt(Math.max(...totals))}</b></span></div>`;
 }
-$("prev").onclick = () => { offset--; renderSuivi(); };
+$("prev").onclick = async () => { offset--; renderSuivi(); await ensureArchives(monday(offset)); renderSuivi(); };
 $("next").onclick = () => { offset++; renderSuivi(); };
 $("csv").onclick = () => {
   const lines = presence().map(s => [new Date(s.start).toISOString(), s.end ? new Date(s.end).toISOString() : "", s.end ? Math.round((s.end - s.start) / 60000) : ""].join(";"));
@@ -849,7 +849,39 @@ $("syncNow").onclick = sync;
 // ---------- Journal des lancements et statut en direct ----------
 // Le workflow note chaque lancement dans .github/state/done.txt :
 // "AAAA-MM-JJ-bash1 2026-12-09T15:50:12+01:00 success" (anciennes lignes : la cle seule).
-let launches = [], running = null, loaded = false;
+let launches = [], recent = [], running = null, loaded = false;
+// Carnet : "cle heure resultat ipv4 ipv6 pays" par ligne (anciennes lignes : moins de champs).
+function parseLog(text) {
+  return text.split("\n").map(l => l.trim().split(/\s+/)).filter(p => /^\d{4}-\d{2}-\d{2}-bash[12]$/.test(p[0]))
+    .map(([key, at, result, ip4, ip6, loc]) => ({date: key.slice(0, 10), enter: key.endsWith("bash1"), at: at ? Date.parse(at) : null, result: result || "",
+      ip4: ip4 && ip4 !== "-" ? ip4 : "", ip: ip4 && ip4 !== "-" ? ip4 : ip6 && ip6 !== "-" ? ip6 : "", ip6: ip6 && ip6 !== "-" && ip4 && ip4 !== "-" ? ip6 : "", loc: loc && loc !== "-" ? loc : ""}));
+}
+// Archives mensuelles (.github/state/archive/AAAA-MM.txt), chargees seulement quand on remonte le temps.
+const archives = new Map();
+function mergeLaunches() {
+  const seen = new Set();
+  launches = [...[...archives.values()].flat(), ...recent]
+    .filter(l => { const k = `${l.date}|${l.enter}|${l.at}`; return seen.has(k) ? false : seen.add(k); })
+    .sort((a, b) => (a.at || Date.parse(a.date)) - (b.at || Date.parse(b.date)));
+}
+async function loadArchive(month, previous = false) {
+  if (previous) { const d = new Date(month + "-15T12:00"); d.setMonth(d.getMonth() - 1); month = iso(d).slice(0, 7); }
+  if (archives.has(month)) return false;
+  try {
+    const r = await gh(`contents/.github/state/archive/${month}.txt?ref=main`, "application/vnd.github.raw+json");
+    archives.set(month, r.ok ? parseLog(await r.text()) : []);
+  } catch { return false; }
+  mergeLaunches();
+  return true;
+}
+// Pour une semaine de plus de ~55 jours, on charge les mois qui la couvrent.
+async function ensureArchives(first) {
+  if (Date.now() - first < 55 * 864e5) return;
+  const months = new Set([iso(first).slice(0, 7), iso(addDays(first, 6)).slice(0, 7)]);
+  let changed = false;
+  for (const m of months) changed = (await loadArchive(m)) || changed;
+  if (changed) renderRuns();
+}
 // Lecture GitHub : avec le jeton s'il marche, sinon sans (le depot est public).
 const gh = async (path, accept = "application/vnd.github+json") => {
   const url = `https://api.github.com/repos/${REPO}/${path}`, token = TOKEN;
@@ -865,18 +897,15 @@ const dayLabel = t => { const d = new Date(t), today = iso(new Date()), y = iso(
   return iso(d) === today ? "aujourd'hui" : iso(d) === y ? "hier" : d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "short"}); };
 
 async function loadRuns() {
-  const link = `<li><a class="small" href="https://github.com/${REPO}/actions/workflows/warp.yml" target="_blank" rel="noopener">Voir le détail sur GitHub ↗</a></li>`;
   try {
     const [logRes, runsRes] = await Promise.all([
       gh("contents/.github/state/done.txt?ref=main", "application/vnd.github.raw+json"),
       gh("actions/workflows/warp.yml/runs?per_page=10")]);
     // Journal
-    if (logRes.ok) {
-      launches = (await logRes.text()).split("\n").map(l => l.trim().split(/\s+/)).filter(p => /^\d{4}-\d{2}-\d{2}-bash[12]$/.test(p[0]))
-        .map(([key, at, result, ip4, ip6, loc]) => ({date: key.slice(0, 10), enter: key.endsWith("bash1"), at: at ? Date.parse(at) : null, result: result || "",
-          ip4: ip4 && ip4 !== "-" ? ip4 : "", ip: ip4 && ip4 !== "-" ? ip4 : ip6 && ip6 !== "-" ? ip6 : "", ip6: ip6 && ip6 !== "-" && ip4 && ip4 !== "-" ? ip6 : "", loc: loc && loc !== "-" ? loc : ""}));
-    } else if (logRes.status === 404) launches = [];
+    if (logRes.ok) recent = parseLog(await logRes.text());
+    else if (logRes.status === 404) recent = [];
     else throw 0;
+    mergeLaunches();
     // Lancement en cours : une execution dont le job "run" (celui qui lance le script) tourne.
     running = null;
     if (runsRes.ok) {
@@ -888,20 +917,42 @@ async function loadRuns() {
           input: r.display_title}; break; }
       }
     }
-    const rows = launches.slice().reverse().slice(0, 15);
-    $("runs").innerHTML = (rows.map(l => {
-      const ok = l.result === "success", bad = l.result && !ok;
-      const ip = l.ip ? `<div class="when ip" title="${esc(l.ip6 ? "IPv6 : " + l.ip6 : "")}">🌐 WARP ${esc(l.ip)}${l.loc ? " · " + esc(l.loc) : ""}</div>` : `<div class="when ip" style="opacity:.45">🌐 IP non enregistrée</div>`;
-      return `<li class="run"><div><div class="run-title ${l.enter ? "in" : "out"}"><svg class="ico"><use href="#i-${l.enter ? "enter" : "power"}"/></svg>${l.enter ? "Entrée" : "Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div>${ip}</div>`
-        + `<span class="tag ${ok ? "ok" : bad ? "bad" : ""}">${ok ? "Réussi" : bad ? "Échec" : l.enter ? "bash1" : "bash2"}</span></li>`;
-    }).join("") || `<li class="empty">Aucun lancement pour l'instant.</li>`) + link;
-  } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + link; }
+    renderRuns();
+  } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + runsLink(); }
   loaded = true;
   renderLive();
   renderSuivi();
   // Pas de rafraichissement pendant qu'une heure est en cours de saisie.
   if (!$("schedDays").contains(document.activeElement)) renderPlanning();
 }
+// Bloc log : les plus recents d'abord, 8 a la fois ("Afficher plus" pour la suite).
+let logShown = 8;
+const runsLink = () => `<li><a class="small" href="https://github.com/${REPO}/actions/workflows/warp.yml" target="_blank" rel="noopener">Voir le détail sur GitHub ↗</a></li>`;
+function renderRuns() {
+  const all = launches.slice().reverse(), rows = all.slice(0, logShown), more = all.length - rows.length;
+  {
+    $("runs").innerHTML = (rows.map(l => {
+      const ok = l.result === "success", bad = l.result && !ok;
+      const ip = l.ip ? `<div class="when ip" title="${esc(l.ip6 ? "IPv6 : " + l.ip6 : "")}">🌐 WARP ${esc(l.ip)}${l.loc ? " · " + esc(l.loc) : ""}</div>` : `<div class="when ip" style="opacity:.45">🌐 IP non enregistrée</div>`;
+      return `<li class="run"><div><div class="run-title ${l.enter ? "in" : "out"}"><svg class="ico"><use href="#i-${l.enter ? "enter" : "power"}"/></svg>${l.enter ? "Entrée" : "Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div>${ip}</div>`
+        + `<span class="tag ${ok ? "ok" : bad ? "bad" : ""}">${ok ? "Réussi" : bad ? "Échec" : l.enter ? "bash1" : "bash2"}</span></li>`;
+    }).join("") || `<li class="empty">Aucun lancement pour l'instant.</li>`)
+      + (more > 0 ? `<li><button class="btn ghost small" id="runsMore" style="width:100%">Afficher plus (${more})</button></li>` : "")
+      + (logShown > 8 ? `<li><button class="btn ghost small" id="runsLess" style="width:100%">Réduire</button></li>` : "")
+      + runsLink();
+  }
+}
+$("runs").onclick = async e => {
+  if (e.target.id === "runsMore") {
+    logShown += 10;
+    // Au bout du carnet recent : on charge le mois d'archive precedent.
+    if (logShown > launches.length) {
+      const m = launches.length ? launches[0].date.slice(0, 7) : iso(new Date()).slice(0, 7);
+      await loadArchive(m, archives.has(m));  // d'abord l'archive du mois le plus ancien, puis le mois d'avant
+    }
+    renderRuns();
+  } else if (e.target.id === "runsLess") { logShown = 8; renderRuns(); }
+};
 
 const LIVE_ICONS = {in: "unlock", run: "bolt", err: "skull", "": "eye"};
 function setLive(cls) {
