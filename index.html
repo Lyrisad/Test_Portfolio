@@ -370,6 +370,13 @@ function nextLaunch() {
   }
   return null;
 }
+// Indique sur chaque jour si l'entree / la sortie ont deja ete faites (d'apres le carnet).
+function doneBadges(date) {
+  return launches.filter(l => l.date === date).map(l => {
+    const bad = l.result && l.result !== "success";
+    return `<br><span class="tag ${bad ? "bad" : "ok"}">${bad ? "✕" : "✓"} ${l.enter ? "Entré" : "Sorti"}${l.at ? " " + hm(l.at) : ""}</span>`;
+  }).join("");
+}
 function renderPlanning() {
   const W = curWeek(), first = monday(pOffset);
   $("schedOn").checked = A.active;
@@ -385,7 +392,7 @@ function renderPlanning() {
         <span class="muted">→</span>
         <input type="time" data-k="end" value="${d.end}" ${d.on ? "" : "disabled"} aria-label="Fin le ${FULL[i]}">
       </div>
-      <span class="dur">${!d.on ? "Repos" : d.start < d.end ? fmt((mins(d.end) - mins(d.start)) * 60000) : "Horaire invalide"}</span>
+      <span class="dur">${!d.on ? "Repos" : d.start < d.end ? fmt((mins(d.end) - mins(d.start)) * 60000) : "Horaire invalide"}${doneBadges(iso(addDays(first, i)))}</span>
     </div>`).join("");
   const total = W.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0);
   $("schedTotal").textContent = total ? `Total prévu : ${fmt(total * 60000)} (objectif ${data.quota} h).` : "Rien de prévu cette semaine : activez les jours voulus.";
@@ -510,6 +517,8 @@ async function loadRuns() {
   } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + link; }
   loaded = true;
   renderLive();
+  // Pas de rafraichissement pendant qu'une heure est en cours de saisie.
+  if (!$("schedDays").contains(document.activeElement)) renderPlanning();
 }
 
 function renderLive() {
