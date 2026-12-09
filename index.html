@@ -138,13 +138,42 @@ a{color:var(--accent)}
   clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
 .next .muted{font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;color:var(--accent2)}
 .next b{display:block;font-family:var(--mono);font-weight:400;letter-spacing:.04em}
-.days{display:grid;gap:2px}
-.day{display:grid;grid-template-columns:42px 58px 1fr auto;align-items:center;gap:10px;padding:8px 0}
-.day+.day{border-top:1px dashed var(--line)}
-.day .name{font:600 .9rem var(--mono);text-transform:uppercase}
-.day .times{display:flex;align-items:center;gap:6px}
-.day .dur{font:.78rem var(--mono);color:var(--muted);min-width:52px;text-align:right}
-.day.off .times{opacity:.3}
+.days{display:grid;gap:6px}
+.day{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:6px 10px;padding:9px 10px;border:1px solid var(--line);background:rgba(0,0,0,.25);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:border-color .15s,background .15s}
+.day.on{border-color:rgba(0,240,255,.35);background:rgba(0,240,255,.04)}
+.day.today{box-shadow:inset 3px 0 0 var(--accent2)}
+.day.past{opacity:.5}
+.day-chip{all:unset;cursor:pointer;display:grid;gap:1px;font-family:var(--mono);text-transform:uppercase}
+.day-chip:focus-visible,.day .rest:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+.day-chip b{display:flex;align-items:center;gap:6px;font-size:.95rem;font-weight:400;letter-spacing:.06em}
+.day-chip b::before{content:"";width:8px;height:8px;border:1px solid var(--muted);flex:none}
+.day.on .day-chip b{color:var(--accent)}
+.day.on .day-chip b::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 6px var(--accent)}
+.day-chip small{font-size:.7rem;color:var(--muted);padding-left:14px}
+.day .times{display:flex;align-items:center;gap:6px;min-width:0}
+.day .times input{flex:1;min-width:0;max-width:112px}
+.day .arrow{color:var(--accent2)}
+.day .rest{all:unset;cursor:pointer;font:.76rem var(--mono);letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.day .rest:hover{color:var(--accent)}
+.day .dur{font:.82rem var(--mono);text-align:right;min-width:54px}
+.day .dur.bad{color:var(--bad)}
+.day-log{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font:.72rem var(--mono);letter-spacing:.04em}
+.day-log span{display:inline-flex;align-items:center;gap:4px}
+.day-log .ok{color:var(--ok)}.day-log .bad{color:var(--bad)}
+.plan-meter{margin-top:14px}
+.plan-meter .row{font:.76rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.plan-meter b{font-weight:400;color:var(--ink)}
+.plan-meter b.ok{color:var(--ok)}
+.plan-meter .progress{margin:6px 0 0}
+.spread{margin-top:12px;padding:12px;border:1px solid rgba(255,42,109,.5);background:rgba(255,42,109,.06);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.spread-row{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:10px}
+.spread-row label{display:flex;align-items:center;gap:8px;font:.76rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.spread-row input[type=number]{width:72px}
+#spInfo{font-family:var(--mono);font-size:.8rem;line-height:1.6}
+#spInfo b{color:var(--accent);font-weight:400}
+#spInfo .warn{color:var(--warn)}
 input[type=time],input[type=date],input[type=number],input[type=password],input[type=text],input[type=email]{background:rgba(0,0,0,.45);border:1px solid var(--line);padding:7px 9px;min-width:0;font-family:var(--mono);border-radius:0}
 input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 1px var(--accent),0 0 12px rgba(0,240,255,.35)}
 input[type=checkbox]{accent-color:var(--accent)}
@@ -207,8 +236,8 @@ html,body{overscroll-behavior-y:contain}
 .tpl select{flex:1;min-width:140px;background:rgba(0,0,0,.45);border:1px solid var(--line);padding:7px 9px;font-family:var(--mono)}
 
 @media (max-width:400px){
-  .day{grid-template-columns:36px 46px 1fr;row-gap:4px}
-  .day .dur{grid-column:3;text-align:left}
+  .day{grid-template-columns:54px 1fr auto;gap:6px 8px;padding:8px}
+  .day .times input{padding:6px;font-size:.82rem}
   .week-nav strong{min-width:120px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -336,11 +365,26 @@ html,body{overscroll-behavior-y:contain}
           </div>
         </div>
         <div class="days" id="schedDays"></div>
-        <div class="muted small" id="schedTotal" style="margin-top:10px"></div>
+        <div class="plan-meter">
+          <div class="row"><span>Prévu / objectif</span><b id="schedTotal"></b></div>
+          <div class="progress"><i id="planFill"></i></div>
+        </div>
         <div class="chips" style="margin-top:14px">
-          <button class="btn small" id="copyPrev">Reprendre la semaine précédente</button>
-          <button class="btn small" id="copyMon">Copier lundi → vendredi</button>
-          <button class="btn ghost small" id="clearWeek">Vider la semaine</button>
+          <button class="btn primary small" id="spreadBtn">Répartir le quota</button>
+          <button class="btn small" id="copyPrev">Semaine précédente</button>
+          <button class="btn small" id="copyMon">Lun → ven</button>
+          <button class="btn ghost small" id="clearWeek">Vider</button>
+        </div>
+        <div class="spread" id="spread" hidden>
+          <div class="spread-row">
+            <label>Entrée à <input type="time" id="spStart" value="09:00"></label>
+            <label>Objectif <input type="number" id="spGoal" min="1" max="100" step="0.5"> h</label>
+          </div>
+          <div id="spInfo"></div>
+          <div class="chips">
+            <button class="btn primary small" id="spApply">Appliquer</button>
+            <button class="btn ghost small" id="spCancel">Annuler</button>
+          </div>
         </div>
         <div class="tpl">
           <select id="tplSel" aria-label="Modèle de semaine"></select>
@@ -494,11 +538,11 @@ function nextLaunch() {
   }
   return null;
 }
-// Indique sur chaque jour si l'entree / la sortie ont deja ete faites (d'apres le carnet).
-function doneBadges(date) {
-  return launches.filter(l => l.date === date).map(l => {
+// Entrees / sorties deja faites ce jour-la (d'apres le carnet), en une ligne discrete.
+function dayLog(date) {
+  return launches.filter(l => l.date === date && l.at).map(l => {
     const bad = l.result && l.result !== "success";
-    return `<br><span class="tag ${bad ? "bad" : "ok"}">${bad ? "✕" : "✓"} ${l.enter ? "Entré" : "Sorti"}${l.at ? " " + hm(l.at) : ""}</span>`;
+    return `<span class="${bad ? "bad" : "ok"}" title="${l.enter ? "Entrée" : "Sortie"}${bad ? " échouée" : " faite"}"><svg class="ico"><use href="#i-${l.enter ? "enter" : "power"}"/></svg>${hm(l.at)}${bad ? " ✕" : ""}</span>`;
   }).join("");
 }
 function renderPlanning() {
@@ -507,22 +551,77 @@ function renderPlanning() {
   $("schedBody").classList.toggle("disabled-block", !A.active);
   $("pWeek").textContent = pOffset === 0 ? "Cette semaine" : pOffset === 1 ? "Semaine prochaine" : `${dShort(first)} – ${dShort(addDays(first, 6))}`;
   $("pPrev").disabled = pOffset <= 0;
-  $("schedDays").innerHTML = W.days.map((d, i) => `
-    <div class="day${d.on ? "" : " off"}" data-i="${i}">
-      <span class="name">${NAMES[i]}<br><span class="muted small" style="font-weight:400">${dShort(addDays(first, i))}</span></span>
-      <label class="switch"><input type="checkbox" data-k="on" ${d.on ? "checked" : ""} aria-label="Activer le ${FULL[i]}"><span></span></label>
-      <div class="times">
-        <input type="time" data-k="start" value="${d.start}" ${d.on ? "" : "disabled"} aria-label="Début le ${FULL[i]}">
-        <span class="muted">→</span>
-        <input type="time" data-k="end" value="${d.end}" ${d.on ? "" : "disabled"} aria-label="Fin le ${FULL[i]}">
+  const today = iso(new Date());
+  $("schedDays").innerHTML = W.days.map((d, i) => {
+    const date = iso(addDays(first, i)), log = dayLog(date), ok = d.start < d.end;
+    const cls = ["day", d.on ? "on" : "off", date === today ? "today" : "", date < today ? "past" : ""].join(" ");
+    return `<div class="${cls}" data-i="${i}">
+      <button type="button" class="day-chip" data-toggle aria-pressed="${d.on}" aria-label="${d.on ? "Désactiver" : "Activer"} le ${FULL[i]}"><b>${NAMES[i]}</b><small>${dShort(addDays(first, i))}</small></button>
+      ${d.on ? `<div class="times">
+        <input type="time" data-k="start" value="${d.start}" aria-label="Entrée le ${FULL[i]}">
+        <span class="arrow">→</span>
+        <input type="time" data-k="end" value="${d.end}" aria-label="Sortie le ${FULL[i]}">
       </div>
-      <span class="dur">${!d.on ? "Repos" : d.start < d.end ? fmt((mins(d.end) - mins(d.start)) * 60000) : "Horaire invalide"}${doneBadges(iso(addDays(first, i)))}</span>
-    </div>`).join("");
-  const total = W.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0);
-  $("schedTotal").textContent = total ? `Total prévu : ${fmt(total * 60000)} (objectif ${data.quota} h).` : "Rien de prévu cette semaine : activez les jours voulus.";
+      <span class="dur${ok ? "" : " bad"}">${ok ? fmt((mins(d.end) - mins(d.start)) * 60000) : "Invalide"}</span>`
+      : `<button type="button" class="rest" data-toggle>Repos · activer</button><span></span>`}
+      ${log ? `<div class="day-log">${log}</div>` : ""}
+    </div>`;
+  }).join("");
+  const total = W.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0), goal = data.quota * 60;
+  $("schedTotal").textContent = `${fmt(total * 60000)} / ${data.quota} h`;
+  $("schedTotal").className = total >= goal ? "ok" : "";
+  $("planFill").style.width = Math.min(100, total / goal * 100) + "%";
+  if (!$("spread").hidden) spreadPreview();
   renderTemplates();
   renderNext();
 }
+// ---------- Repartir le quota ----------
+// Repartit l'objectif (moins ce qui est deja fait cette semaine) sur les jours actives
+// restants, avec la meme heure d'entree ; la sortie est calculee (arrondie aux 5 min).
+function spreadPlan() {
+  const W = curWeek(), first = monday(pOffset), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today = iso(d0), goalH = Number($("spGoal").value) || data.quota, start = $("spStart").value || "09:00";
+  // Aujourd'hui ne compte que si l'heure d'entree n'est pas encore passee ;
+  // sinon ses heures deja faites sont deduites et on repartit sur les jours suivants.
+  const nowHM = new Date().toTimeString().slice(0, 5), todayOk = pOffset === 0 ? start > nowHM : true;
+  const targets = W.days.map((d, i) => i).filter(i => {
+    const date = iso(addDays(first, i));
+    return W.days[i].on && (date > today || (date === today && todayOk));
+  });
+  const done = pOffset === 0 ? spent(+first, todayOk ? +d0 : Date.now()) : 0;
+  const remaining = Math.max(0, goalH * 60 - Math.floor(done / 60000));
+  const per = targets.length ? Math.ceil(remaining / targets.length / 5) * 5 : 0;
+  const endMin = mins(start) + per;
+  const end = `${String(Math.floor(endMin / 60)).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+  return {targets, done, remaining, per, start, end, tooLong: endMin > 23 * 60 + 59, goalH};
+}
+function spreadPreview() {
+  const p = spreadPlan(), names = p.targets.map(i => NAMES[i]).join(", ");
+  let html = p.done ? `Déjà fait cette semaine : <b>${fmt(p.done)}</b><br>` : "";
+  if (!p.targets.length) html += `<span class="warn">Activez d'abord les jours voulus (touchez leur nom).</span>`;
+  else if (!p.remaining) html += `<span class="warn">Objectif de ${p.goalH} h déjà atteint cette semaine.</span>`;
+  else if (p.tooLong) html += `<span class="warn">Trop d'heures par jour (${fmt(p.per * 60000)}) : activez plus de jours ou avancez l'entrée.</span>`;
+  else html += `Reste <b>${fmt(p.remaining * 60000)}</b> sur ${p.targets.length} jour${p.targets.length > 1 ? "s" : ""} (${names})<br>`
+    + `→ <b>${fmt(p.per * 60000)}</b> par jour : entrée <b>${p.start}</b>, sortie <b>${p.end}</b>`;
+  $("spInfo").innerHTML = html;
+  $("spApply").disabled = !p.targets.length || !p.remaining || p.tooLong;
+}
+$("spreadBtn").onclick = () => {
+  const sp = $("spread"); sp.hidden = !sp.hidden; if (sp.hidden) return;
+  const W = curWeek(), firstOn = W.days.find(d => d.on);
+  $("spStart").value = firstOn?.start || "09:00";
+  $("spGoal").value = data.quota;
+  spreadPreview();
+};
+$("spStart").oninput = $("spGoal").oninput = spreadPreview;
+$("spCancel").onclick = () => { $("spread").hidden = true; };
+$("spApply").onclick = () => {
+  const p = spreadPlan(), W = curWeek();
+  if (!p.targets.length || !p.remaining || p.tooLong) return;
+  for (const i of p.targets) { W.days[i].start = p.start; W.days[i].end = p.end; }
+  $("spread").hidden = true; schedChanged();
+};
+
 // ---------- Modeles de semaine ----------
 function renderTemplates() {
   const names = Object.keys(A.templates).sort(), sel = $("tplSel"), keep = sel.value;
@@ -560,6 +659,11 @@ $("schedDays").onchange = e => {
   const d = curWeek().days[row.dataset.i];
   if (k === "on") d.on = e.target.checked; else if (e.target.value) d[k] = e.target.value;
   schedChanged();
+};
+$("schedDays").onclick = e => {
+  const b = e.target.closest("[data-toggle]"); if (!b) return;
+  const d = curWeek().days[b.closest(".day").dataset.i];
+  d.on = !d.on; schedChanged();
 };
 $("pPrev").onclick = () => { if (pOffset > 0) { pOffset--; renderPlanning(); } };
 $("pNext").onclick = () => { pOffset++; renderPlanning(); };
