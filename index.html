@@ -203,6 +203,29 @@ input[type=checkbox]{accent-color:var(--accent)}
 .live.out .live-title{color:var(--bad);text-shadow:0 0 10px rgba(255,51,85,.55)}
 .live.in .live-title.glitch{color:var(--accent);text-shadow:0 0 12px rgba(0,240,255,.75)}
 .live.in .live-title.glitch::before,.live.in .live-title.glitch::after{animation-duration:2.6s}
+.live-ip{font:.76rem var(--mono);letter-spacing:.04em;color:var(--accent);margin-top:2px;word-break:break-all}
+.live-ip::before{content:"· ";color:var(--accent2)}
+.live-ip.none{color:var(--muted)}
+.live.out .live-ip{color:var(--bad)}
+/* Presences : frise horaire par jour */
+.pres{display:grid;gap:10px}
+.pres-scale{position:relative;height:14px;margin:0 11px;font:.64rem var(--mono);color:var(--muted)}
+.pres-scale span{position:absolute;top:0;transform:translateX(-50%)}
+.pres-day{padding:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.pres-day.today{border-color:rgba(255,42,109,.55);box-shadow:inset 3px 0 0 var(--accent2)}
+.pres-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:.85rem var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.pres-head small{color:var(--muted);font-size:.72rem;margin-left:6px}
+.pres-head b{font:700 1rem var(--mono);color:var(--accent);text-shadow:0 0 10px rgba(0,240,255,.55)}
+.pres-track{position:relative;height:14px;margin:8px 0 7px;border:1px solid var(--line);
+  background:repeating-linear-gradient(90deg,rgba(0,240,255,.13) 0 1px,transparent 1px calc(100% / var(--cols))),var(--sunken)}
+.pres-seg{position:absolute;top:2px;bottom:2px;min-width:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 10px rgba(0,240,255,.6)}
+.pres-seg.open{background:linear-gradient(90deg,var(--accent),var(--ok));animation:blink 1.2s infinite}
+.pres-sess{display:flex;flex-wrap:wrap;gap:3px 14px;font:.74rem var(--mono);color:var(--muted)}
+.pres-sess em{font-style:normal;color:var(--ink)}
+.pres-sess i{font-style:normal;color:var(--ok)}
+.pres-foot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:10px;margin-top:2px;border-top:1px dashed var(--line);font:.66rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pres-foot b{display:block;font:700 .95rem var(--mono);letter-spacing:.03em;color:var(--ink);margin-top:2px}
 .live-next{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font:.78rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .live-next em{font-style:normal;color:var(--ink)}
 .live-next b{font:700 1.05rem var(--mono);letter-spacing:.06em;color:var(--accent2);text-shadow:0 0 10px rgba(255,42,109,.6)}
@@ -309,6 +332,7 @@ html,body{overscroll-behavior-y:contain}
         <div style="flex:1">
           <div class="live-title" id="liveTitle">Chargement…</div>
           <div class="muted small" id="liveSub"></div>
+          <div class="live-ip" id="liveIp" hidden></div>
         </div>
       </div>
       <div class="timer" id="liveTimer" hidden></div>
@@ -346,7 +370,7 @@ html,body{overscroll-behavior-y:contain}
 
     <div class="card">
       <div class="card-head"><h2>Présences</h2><button class="btn ghost small" id="csv">Exporter CSV</button></div>
-      <ul class="list" id="log"></ul>
+      <div class="pres" id="log"></div>
     </div>
   </section>
 
@@ -527,9 +551,38 @@ function renderSuivi() {
     return `<div class="bar${i === todayIdx ? " today" : ""}"><span>${n}</span><div class="track"><i style="width:${Math.min(100, v / dayGoal * 100)}%"></i></div><span>${fmt(v)}</span></div>`;
   }).join("");
 
-  const rows = presence().filter(s => s.start >= +first && s.start < +end).sort((a, b) => b.start - a.start);
-  $("log").innerHTML = rows.map(s => `<li><div><div>${dayLabel(s.start).replace(/^./, c => c.toUpperCase())} · ${hm(s.start)} → ${s.end ? hm(s.end) : "en cours"}</div></div><span class="${s.end ? "muted" : "tag ok"} small">${fmt((s.end || Date.now()) - s.start)}</span></li>`).join("")
-    || `<li class="empty">${loaded ? "Aucune présence cette semaine." : "Chargement…"}</li>`;
+  renderPresences(first, end);
+}
+// Presences : une frise horaire par jour (creneaux en neon), le detail et un resume de la semaine.
+function renderPresences(first, end) {
+  const rows = presence().filter(s => s.start >= +first && s.start < +end);
+  if (!rows.length) { $("log").innerHTML = `<p class="empty">${loaded ? "Aucune présence cette semaine." : "Chargement…"}</p>`; return; }
+  const hours = t => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
+  let lo = 7, hi = 21;  // plage affichee, elargie si besoin
+  for (const s of rows) { lo = Math.min(lo, Math.floor(hours(s.start))); hi = Math.max(hi, iso(new Date(s.end || Date.now())) === iso(new Date(s.start)) ? Math.ceil(hours(s.end || Date.now())) : 24); }
+  const pos = h => ((Math.min(Math.max(h, lo), hi) - lo) / (hi - lo) * 100).toFixed(2);
+  const byDay = new Map();
+  for (const s of rows.sort((a, b) => a.start - b.start)) { const k = iso(new Date(s.start)); byDay.set(k, [...(byDay.get(k) || []), s]); }
+  const today = iso(new Date()), totals = [];
+  const step = hi - lo > 12 ? 3 : 2, ticks = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(`<span style="left:${pos(t)}%">${String(t).padStart(2, "0")}h</span>`);
+  const days = [...byDay].map(([k, list]) => {
+    const total = list.reduce((sum, s) => sum + (s.end || Date.now()) - s.start, 0), d = new Date(k + "T12:00");
+    totals.push(total);
+    const segs = list.map(s => {
+      const a = hours(s.start), b = iso(new Date(s.end || Date.now())) === k ? hours(s.end || Date.now()) : 24;
+      return `<i class="pres-seg${s.end ? "" : " open"}" style="left:${pos(a)}%;width:${Math.max(0, pos(b) - pos(a))}%" title="${hm(s.start)} → ${s.end ? hm(s.end) : "en cours"}"></i>`;
+    }).join("");
+    const sess = list.map(s => `<span>${hm(s.start)} → ${s.end ? hm(s.end) : "<i>en cours</i>"} <em>${fmt((s.end || Date.now()) - s.start)}</em></span>`).join("");
+    return `<div class="pres-day${k === today ? " today" : ""}">
+      <div class="pres-head"><span>${NAMES[(d.getDay() + 6) % 7]}<small>${dShort(d)}</small></span><b>${fmt(total)}</b></div>
+      <div class="pres-track" style="--cols:${hi - lo}">${segs}</div>
+      <div class="pres-sess">${sess}</div>
+    </div>`;
+  }).join("");
+  const sum = totals.reduce((a, b) => a + b, 0);
+  $("log").innerHTML = `<div class="pres-scale">${ticks.join("")}</div>${days}
+    <div class="pres-foot"><span>Jours actifs<b>${totals.length}</b></span><span>Moyenne / jour<b>${fmt(sum / totals.length)}</b></span><span>Plus longue<b>${fmt(Math.max(...totals))}</b></span></div>`;
 }
 $("prev").onclick = () => { offset--; renderSuivi(); };
 $("next").onclick = () => { offset++; renderSuivi(); };
@@ -821,7 +874,7 @@ async function loadRuns() {
     if (logRes.ok) {
       launches = (await logRes.text()).split("\n").map(l => l.trim().split(/\s+/)).filter(p => /^\d{4}-\d{2}-\d{2}-bash[12]$/.test(p[0]))
         .map(([key, at, result, ip4, ip6, loc]) => ({date: key.slice(0, 10), enter: key.endsWith("bash1"), at: at ? Date.parse(at) : null, result: result || "",
-          ip: ip4 && ip4 !== "-" ? ip4 : ip6 && ip6 !== "-" ? ip6 : "", ip6: ip6 && ip6 !== "-" && ip4 && ip4 !== "-" ? ip6 : "", loc: loc && loc !== "-" ? loc : ""}));
+          ip4: ip4 && ip4 !== "-" ? ip4 : "", ip: ip4 && ip4 !== "-" ? ip4 : ip6 && ip6 !== "-" ? ip6 : "", ip6: ip6 && ip6 !== "-" && ip4 && ip4 !== "-" ? ip6 : "", loc: loc && loc !== "-" ? loc : ""}));
     } else if (logRes.status === 404) launches = [];
     else throw 0;
     // Lancement en cours : une execution dont le job "run" (celui qui lance le script) tourne.
@@ -888,6 +941,13 @@ function renderLive() {
     sub.textContent = last?.date === today
       ? (last.at ? `Sorti aujourd'hui à ${hm(last.at)}` : "Sorti aujourd'hui") + (day ? ` · présent ${fmt(day)}` : "")
       : "Aucune connexion aujourd'hui.";
+  }
+  // IP WARP du dernier lancement (entree si connecte, sortie sinon).
+  const ipBox = $("liveIp"), src = running || pending ? null : last;
+  ipBox.hidden = !src;
+  if (src) {
+    ipBox.textContent = src.ip4 ? `IPv4 : ${src.ip4}${src.loc ? " · " + src.loc : ""}` : src.ip ? `IPv6 : ${src.ip}` : "IPv4 : non enregistrée";
+    ipBox.className = "live-ip" + (src.ip ? "" : " none");
   }
   // Effet glitch sur le titre quand on est connecte.
   title.dataset.text = title.textContent;
