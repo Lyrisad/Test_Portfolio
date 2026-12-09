@@ -385,9 +385,26 @@ $("copyPrev").onclick = () => {
 $("clearWeek").onclick = () => { if (confirm("Vider les horaires de cette semaine ?")) { A.weeks[iso(monday(pOffset))] = blankWeek(); schedChanged(); } };
 
 // ---------- Synchronisation GitHub ----------
-let syncTimer;
+let syncTimer, dirty = false;
 function setPill(text, cls = "") { $("syncPill").textContent = text; $("syncPill").className = "pill " + cls; }
-function queueSync() { clearTimeout(syncTimer); setPill("Modifications en attente", "warn"); syncTimer = setTimeout(sync, 1200); }
+function queueSync() { dirty = true; clearTimeout(syncTimer); setPill("Modifications en attente", "warn"); syncTimer = setTimeout(sync, 1200); }
+// Recupere le planning enregistre sur GitHub (pour le retrouver sur tous les appareils).
+async function pull() {
+  if (dirty) return;
+  const token = localStorage.getItem(TOKEN_KEY), headers = {Accept: "application/vnd.github.raw+json"};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/contents/planning.json?ref=main`, {headers, cache: "no-store"});
+    if (!res.ok || dirty) return;
+    const remote = await res.json(), thisWeek = iso(monday(0));
+    for (const k of Object.keys(A.weeks)) if (k >= thisWeek) delete A.weeks[k];
+    for (const [k, w] of Object.entries(remote.weeks || {}))
+      if (k >= thisWeek && Array.isArray(w?.days) && w.days.length === 7)
+        A.weeks[k] = {days: w.days.map(d => ({on: !!d.on, start: d.start || "09:00", end: d.end || "17:00"}))};
+    if (typeof remote.active === "boolean") A.active = remote.active;
+    persist(); renderPlanning();
+  } catch {}
+}
 async function sync() {
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token) { setPill("Jeton manquant", "warn"); return; }
@@ -404,7 +421,7 @@ async function sync() {
     const res = await fetch(url, {method: "PUT", headers, body: JSON.stringify({
       message: "Mise à jour du planning", branch: "main", sha,
       content: btoa(String.fromCharCode(...new TextEncoder().encode(body)))})});
-    if (res.ok) { data.lastSync = Date.now(); persist(); setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok"); }
+    if (res.ok) { dirty = false; data.lastSync = Date.now(); persist(); setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok"); }
     else setPill(res.status === 401 || res.status === 403 ? "Jeton refusé" : `Erreur ${res.status}`, "bad");
   } catch { setPill("Hors ligne", "bad"); }
 }
@@ -443,6 +460,8 @@ renderPlanning();
 if (data.lastSync) setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok");
 else if (!localStorage.getItem(TOKEN_KEY)) setPill("Jeton manquant", "warn");
 setInterval(() => { renderSuivi(); renderNext(); }, 15000);
+pull();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
 </script>
 </body>
 </html>
