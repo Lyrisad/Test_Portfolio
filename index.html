@@ -198,12 +198,20 @@ input[type=checkbox]{accent-color:var(--accent)}
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
 .live-ico .ico{width:24px;height:24px}
 .dot{display:none}
-.live.in .live-ico{color:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 14px rgba(57,255,136,.25);animation:blink 2.4s infinite}
+.live.in .live-ico{color:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 14px rgba(0,240,255,.3),0 0 12px rgba(0,240,255,.25);animation:blink 2.4s infinite}
+.live.out .live-ico{color:var(--bad);border-color:var(--bad);box-shadow:inset 0 0 14px rgba(255,51,85,.25)}
+.live.out .live-title{color:var(--bad);text-shadow:0 0 10px rgba(255,51,85,.55)}
+.live.in .live-title.glitch{color:var(--accent);text-shadow:0 0 12px rgba(0,240,255,.75)}
+.live.in .live-title.glitch::before,.live.in .live-title.glitch::after{animation-duration:2.6s}
+.live-next{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font:.78rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.live-next em{font-style:normal;color:var(--ink)}
+.live-next b{font:700 1.05rem var(--mono);letter-spacing:.06em;color:var(--accent2);text-shadow:0 0 10px rgba(255,42,109,.6)}
+.live-next b.paused{font-size:.85rem;color:var(--muted);text-shadow:none}
 .live.run .live-ico{color:var(--warn);border-color:var(--warn);animation:blink .8s infinite}
 .live.err .live-ico{color:var(--bad);border-color:var(--bad)}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
 .live-title{font:700 1.05rem var(--display);letter-spacing:.08em;text-transform:uppercase}
-.live.in .live-title{color:var(--ok);text-shadow:0 0 10px rgba(57,255,136,.5)}
+.live.in .live-title{color:var(--accent);text-shadow:0 0 10px rgba(0,240,255,.5)}
 .live.run .live-title{color:var(--warn)}
 .live.err .live-title{color:var(--bad)}
 .timer{font:700 2.1rem/1.1 var(--mono);letter-spacing:.04em;margin-top:12px;color:#fff;text-shadow:0 0 12px rgba(0,240,255,.6)}
@@ -304,6 +312,7 @@ html,body{overscroll-behavior-y:contain}
         </div>
       </div>
       <div class="timer" id="liveTimer" hidden></div>
+      <div class="live-next" id="liveNext"></div>
       <div class="session">
         <button class="btn primary" id="goIn"><svg class="ico"><use href="#i-enter"/></svg>Entrer</button>
         <button class="btn danger" id="goOut"><svg class="ico"><use href="#i-power"/></svg>Sortir</button>
@@ -869,19 +878,31 @@ function renderLive() {
     title.textContent = failed ? "Échec de l'intrusion" : "Connexion établie";
     sub.textContent = since ? `Depuis ${dayLabel(since)} à ${hm(since)}` : `Depuis ${dayLabel(last.date + "T12:00")}`;
     if (since && !failed) { timer.hidden = false; timer.textContent = dur(Date.now() - since); }
-  } else if (last && last.date === today) {
-    const failed = last.result && last.result !== "success";
+  } else {
+    // Pas entre : deconnecte (sortie faite aujourd'hui, ou rien aujourd'hui).
+    const failed = last?.date === today && last.result && last.result !== "success";
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
     const day = spent(+d0, +addDays(d0, 1));
-    setLive(failed ? "dot err" : "dot");
+    setLive(failed ? "dot err" : "dot out");
     title.textContent = failed ? "Échec de la déconnexion" : "Déconnecté";
-    sub.textContent = (last.at ? `Aujourd'hui à ${hm(last.at)}` : "Aujourd'hui") + (day ? ` · présent ${fmt(day)} aujourd'hui` : "");
-  } else {
-    const n = nextLaunch();
-    setLive("dot");
-    title.textContent = "En veille";
-    sub.textContent = !A.active ? "Lancements automatiques en pause." : n ? `Prochain : ${n.label.toLowerCase()} ${n.k === 0 ? "aujourd'hui" : n.k === 1 ? "demain" : n.at.toLocaleDateString("fr-FR", {weekday: "long"})} à ${hm(n.at)}` : "Aucun lancement prévu.";
+    sub.textContent = last?.date === today
+      ? (last.at ? `Sorti aujourd'hui à ${hm(last.at)}` : "Sorti aujourd'hui") + (day ? ` · présent ${fmt(day)}` : "")
+      : "Aucune connexion aujourd'hui.";
   }
+  // Effet glitch sur le titre quand on est connecte.
+  title.dataset.text = title.textContent;
+  title.classList.toggle("glitch", $("live").classList.contains("in"));
+  renderCountdown();
+}
+// Compte a rebours jusqu'au prochain lancement prevu (entree = intrusion, sortie = deconnexion).
+function renderCountdown() {
+  const box = $("liveNext"), n = nextLaunch();
+  if (!A.active) { box.innerHTML = `<span>Lancements automatiques</span><b class="paused">En pause</b>`; return; }
+  if (!n) { box.innerHTML = `<span>Prochain lancement</span><b class="paused">Aucun prévu</b>`; return; }
+  const s = Math.max(0, Math.floor((n.at - Date.now()) / 1000)), p = v => String(v).padStart(2, "0");
+  const left = `${p(Math.floor(s / 3600))}h${p(Math.floor(s / 60) % 60)}m${p(s % 60)}s`;
+  const when = n.k === 0 ? hm(n.at) : `${n.k === 1 ? "demain" : n.at.toLocaleDateString("fr-FR", {weekday: "short"})} ${hm(n.at)}`;
+  box.innerHTML = `<span>Prochaine ${n.label === "Début" ? "intrusion" : "déconnexion"} <em>· ${when}</em></span><b>T- ${left}</b>`;
 }
 $("runsRefresh").onclick = loadRuns;
 
