@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0d17" media="(prefers-color-scheme: dark)">
-<title>Mes heures</title>
+<title>TunnelLauncher</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TunnelLauncher">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{
   --bg:#f6f7fb;--surface:#fff;--sunken:#eff1f7;--ink:#12142b;--muted:#6b7090;--line:#e4e6f0;
@@ -30,6 +38,8 @@ button,input{font:inherit;color:inherit}
 .app{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 header h1{font-size:1.15rem;margin:0;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{border-radius:8px;flex:none}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .pill.ok{background:var(--ok-soft);color:var(--ok)}
@@ -141,7 +151,7 @@ html,body{overscroll-behavior-y:contain}
 <div id="ptr" aria-hidden="true"><i></i></div>
 <div class="app">
   <header>
-    <h1>Mes heures</h1>
+    <h1 class="brand"><img src="icons/icon.svg" alt="" width="30" height="30">TunnelLauncher</h1>
     <span id="syncPill" class="pill">Non synchronisé</span>
   </header>
 
