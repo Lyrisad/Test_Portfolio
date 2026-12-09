@@ -156,6 +156,8 @@ input[type=checkbox]{accent-color:var(--accent)}
 .field label{font:.78rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .field .row input{flex:1}
 .run{font-size:.9rem}
+.run-title{display:flex;align-items:center;gap:7px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.run-title.in .ico{color:var(--accent)}.run-title.out .ico{color:var(--accent2)}
 .run .when{color:var(--muted);font:.78rem var(--mono)}
 
 /* Statut en direct */
@@ -675,7 +677,7 @@ async function loadRuns() {
     $("runs").innerHTML = (rows.map(l => {
       const ok = l.result === "success", bad = l.result && !ok;
       const ip = l.ip ? `<div class="when ip" title="${esc(l.ip6 ? "IPv6 : " + l.ip6 : "")}">🌐 WARP ${esc(l.ip)}${l.loc ? " · " + esc(l.loc) : ""}</div>` : `<div class="when ip" style="opacity:.45">🌐 IP non enregistrée</div>`;
-      return `<li class="run"><div><div>${l.enter ? "⚡ Entrée" : "⏻ Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div>${ip}</div>`
+      return `<li class="run"><div><div class="run-title ${l.enter ? "in" : "out"}"><svg class="ico"><use href="#i-${l.enter ? "enter" : "power"}"/></svg>${l.enter ? "Entrée" : "Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div>${ip}</div>`
         + `<span class="tag ${ok ? "ok" : bad ? "bad" : ""}">${ok ? "Réussi" : bad ? "Échec" : l.enter ? "bash1" : "bash2"}</span></li>`;
     }).join("") || `<li class="empty">Aucun lancement pour l'instant.</li>`) + link;
   } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + link; }
