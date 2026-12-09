@@ -2,221 +2,313 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d17" media="(prefers-color-scheme: dark)">
 <title>Mes heures</title>
 <style>
-:root{--bg:#f3f4fb;--surface:#fff;--soft:#eef0fa;--ink:#171a2f;--muted:#666c8a;--line:#e1e4f2;--go:#4f46e5;--go2:#0891b2;--warn:#b45309;--shadow:0 8px 24px -16px rgba(40,40,110,.35);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1020;--surface:#181b30;--soft:#222640;--ink:#eef0ff;--muted:#a0a6c6;--line:#2c3152;--go:#818cf8;--go2:#22d3ee;--warn:#fbbf24;--shadow:none}}
+:root{
+  --bg:#f6f7fb;--surface:#fff;--sunken:#eff1f7;--ink:#12142b;--muted:#6b7090;--line:#e4e6f0;
+  --accent:#5b5bd6;--accent-ink:#fff;--accent-soft:#ecebfd;--ok:#16a34a;--ok-soft:#e6f6ec;
+  --warn:#b45309;--warn-soft:#fdf2e3;--bad:#dc2626;--bad-soft:#fdeaea;
+  --radius:16px;--shadow:0 1px 2px rgba(18,20,43,.04),0 6px 20px -12px rgba(18,20,43,.18);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b0d17;--surface:#151829;--sunken:#1d2136;--ink:#eceefb;--muted:#9a9fbe;--line:#262a42;
+  --accent:#8b8cf5;--accent-ink:#0b0d17;--accent-soft:#25264a;--ok:#4ade80;--ok-soft:#15301f;
+  --warn:#fbbf24;--warn-soft:#33270f;--bad:#f87171;--bad-soft:#3a1a1a;--shadow:none;
+}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:480px;margin:auto;padding:16px 14px 110px}
-h1{font-size:1.05rem;margin:0;font-weight:700}
-h2{font-size:1.05rem;margin:28px 0 12px;font-weight:700}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
-button{cursor:pointer;border:0;background:var(--soft);border-radius:999px;padding:9px 15px;font-weight:600}
-button:disabled{opacity:.35;cursor:default}
-:focus-visible{outline:3px solid var(--go2);outline-offset:2px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.hero{margin-top:14px;padding:22px 20px 6px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#4338ca,#0e7490)}
-.total{font-size:3.2rem;font-weight:800;letter-spacing:-.04em;line-height:1;margin-bottom:16px}
-.ruler{position:relative;height:10px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
-.ruler i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:99px}
-.hero p{margin:12px 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* Structure */
+.app{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+header h1{font-size:1.15rem;margin:0;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--sunken);color:var(--muted);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--sunken);border-radius:12px;margin-bottom:18px}
+.tabs button{border:0;background:none;padding:9px 0;border-radius:9px;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+.card h2{font-size:.95rem;margin:0 0 12px;letter-spacing:-.01em}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-head h2{margin:0}
 .muted{color:var(--muted)}
-.warn{color:var(--warn);font-weight:600}
-.card,.plan,ul{background:var(--surface);border-radius:18px;box-shadow:var(--shadow)}
-.card{padding:14px 16px}
-.day{display:grid;grid-template-columns:36px 1fr 66px;gap:8px;align-items:center;margin:9px 0}
-.track{position:relative;height:10px;background:var(--soft);border-radius:99px}
-.track i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--go),var(--go2));border-radius:99px}
-.track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted)}
-.day span:last-child{text-align:right}
-ul{list-style:none;margin:0;padding:0 16px}
-li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0}
-li+li{border-top:1px solid var(--line)}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
-nav div{max-width:452px;margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-nav button{padding:15px;border-radius:16px}
-nav button:enabled{background:var(--go);color:var(--bg)}
-.plan{padding:14px 16px;margin:10px 0}
-.plan .name{font-weight:700}
-.skip{padding:5px 12px;font-size:.8rem}
-.plan.off{box-shadow:none;background:var(--soft)}
-.plan.off .skip{background:var(--surface)}
-.plan.off .range,.plan.off .exact input{opacity:.3}
-.range{position:relative;height:34px;margin:6px 0}
-.range::before,.range i{content:"";position:absolute;top:13px;height:8px;border-radius:99px}
-.range::before{left:0;right:0;background:var(--soft)}
-.range i{background:linear-gradient(90deg,var(--go),var(--go2))}
-.range input{position:absolute;inset:0;width:100%;height:34px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
-.range input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:28px;height:28px;border-radius:50%;background:#fff;border:4px solid var(--go);box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:grab}
-.range input::-moz-range-thumb{pointer-events:auto;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--go);cursor:grab}
-.exact{display:flex;align-items:center;gap:8px}
-.exact output{margin-left:auto;font-weight:700}
-input[type=time],input[type=number]{background:var(--soft);border:0;border-radius:10px;padding:6px 8px}
-input[type=number]{width:80px}
+.small{font-size:.85rem}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+
+/* Boutons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn:hover:enabled{background:var(--sunken)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover:enabled{filter:brightness(1.08);background:var(--accent)}
+.btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+.btn.ghost:hover:enabled{background:var(--sunken);color:var(--ink)}
+.icon-btn{width:34px;height:34px;padding:0;display:inline-grid;place-items:center;border-radius:10px}
+
+/* Suivi */
+.week-nav{display:flex;align-items:center;gap:6px}
+.week-nav strong{min-width:150px;text-align:center;font-size:.92rem}
+.big{font-size:2.6rem;font-weight:750;letter-spacing:-.04em;line-height:1.05;margin:4px 0 2px}
+.progress{height:8px;background:var(--sunken);border-radius:99px;overflow:hidden;margin:12px 0 8px}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+.session{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.session .btn{padding:13px;border-radius:12px}
+.status{margin:12px 0 0;font-size:.88rem}
+.status.warn{color:var(--warn);font-weight:600}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:34px 1fr 60px;gap:10px;align-items:center;font-size:.88rem}
+.bar .track{height:8px;background:var(--sunken);border-radius:99px;position:relative;overflow:hidden}
+.bar .track i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:99px}
+.bar span:last-child{text-align:right;color:var(--muted)}
+.bar.today span:first-child{color:var(--accent);font-weight:700}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}
+.list li+li{border-top:1px solid var(--line)}
+.empty{color:var(--muted);font-size:.9rem;padding:6px 0}
+
+/* Planning */
+.switch{position:relative;display:inline-block;width:42px;height:24px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:background .15s;pointer-events:none}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span::after{transform:translateX(18px)}
+.switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.next{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--accent-soft);margin-bottom:14px}
+.next b{display:block}
+.days{display:grid;gap:2px}
+.day{display:grid;grid-template-columns:42px 58px 1fr auto;align-items:center;gap:10px;padding:8px 0}
+.day+.day{border-top:1px solid var(--line)}
+.day .name{font-weight:650}
+.day .times{display:flex;align-items:center;gap:6px}
+.day .dur{font-size:.82rem;color:var(--muted);min-width:52px;text-align:right}
+.day.off .times{opacity:.35}
+input[type=time],input[type=date],input[type=number],input[type=password],input[type=text]{background:var(--sunken);border:1px solid transparent;border-radius:9px;padding:7px 9px;min-width:0}
+input:focus{border-color:var(--accent);outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--sunken);border-radius:999px;padding:4px 4px 4px 11px;font-size:.85rem}
+.chip button{border:0;background:none;width:22px;height:22px;border-radius:50%;cursor:pointer;color:var(--muted)}
+.chip button:hover{background:var(--line);color:var(--ink)}
+.disabled-block{opacity:.45;pointer-events:none}
+
+/* Reglages */
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label{font-weight:600;font-size:.9rem}
+.field .row input{flex:1}
+.run{font-size:.88rem}
+.run .when{color:var(--muted);font-size:.8rem}
+
+@media (max-width:400px){
+  .day{grid-template-columns:36px 46px 1fr;row-gap:4px}
+  .day .dur{grid-column:3;text-align:left}
+  .week-nav strong{min-width:120px}
+}
 </style>
 </head>
 <body>
-<main>
-  <div class="row">
-    <h1 id="week"></h1>
-    <div><button id="prev" aria-label="Semaine précédente">‹</button> <button id="next" aria-label="Semaine suivante">›</button></div>
-  </div>
-  <section class="hero">
-  <div class="total" id="total"></div>
-  <div class="ruler" role="img" id="ruler"><i id="fill"></i></div>
-  <p id="rest"></p>
+<div class="app">
+  <header>
+    <h1>Mes heures</h1>
+    <span id="syncPill" class="pill">Non synchronisé</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-suivi" aria-controls="panel-suivi" aria-selected="true">Suivi</button>
+    <button role="tab" id="tab-planning" aria-controls="panel-planning" aria-selected="false">Planning</button>
+    <button role="tab" id="tab-reglages" aria-controls="panel-reglages" aria-selected="false">Réglages</button>
+  </nav>
+
+  <!-- SUIVI -->
+  <section id="panel-suivi" role="tabpanel" aria-labelledby="tab-suivi">
+    <div class="card">
+      <div class="row">
+        <span class="muted small">Cette semaine</span>
+        <div class="week-nav">
+          <button class="btn ghost icon-btn" id="prev" aria-label="Semaine précédente">‹</button>
+          <strong id="week"></strong>
+          <button class="btn ghost icon-btn" id="next" aria-label="Semaine suivante">›</button>
+        </div>
+      </div>
+      <div class="big" id="total"></div>
+      <div class="muted small" id="goalLine"></div>
+      <div class="progress" role="progressbar" id="progress" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i></div>
+      <div class="small" id="rest"></div>
+      <div class="session">
+        <button class="btn primary" id="start">Commencer</button>
+        <button class="btn" id="stop">Terminer</button>
+      </div>
+      <p class="status" id="state" aria-live="polite"></p>
+    </div>
+
+    <div class="card">
+      <h2>Par jour</h2>
+      <div class="bars" id="days"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Journal</h2><button class="btn ghost small" id="csv">Exporter CSV</button></div>
+      <ul class="list" id="log"></ul>
+    </div>
   </section>
-  <p id="state" aria-live="polite"></p>
-  <label class="row card">Objectif par semaine (heures) <input id="quota" type="number" min="1" max="100" step="0.5"></label>
 
-  <div class="row"><h2>Planning prévu</h2><button id="toggle"></button></div>
-  <div id="plan"></div>
-  <p id="planned" class="muted"></p>
+  <!-- PLANNING -->
+  <section id="panel-planning" role="tabpanel" aria-labelledby="tab-planning" hidden>
+    <div class="card">
+      <div class="row">
+        <div>
+          <h2 style="margin:0">Lancements automatiques</h2>
+          <div class="muted small">Le même horaire chaque semaine.</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="schedOn" aria-label="Activer les lancements automatiques"><span></span></label>
+      </div>
+    </div>
 
-  <h2>Lancements automatiques</h2>
-  <div class="card">
-    <label class="row">Jeton GitHub <input id="token" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1;background:var(--soft);border:0;border-radius:10px;padding:6px 8px"></label>
-    <p class="muted">Le jeton reste dans ce navigateur. Il n'est jamais publié.</p>
-    <button id="sync">Envoyer le planning sur GitHub</button>
-    <p id="syncState" aria-live="polite" class="muted"></p>
-  </div>
+    <div id="schedBody">
+      <div class="next" id="nextBox">
+        <div><span class="muted small">Prochain lancement</span><b id="nextText"></b></div>
+      </div>
 
-  <h2>Heures faites par jour</h2>
-  <div id="days" class="card"></div>
-  <p class="muted">Le trait indique l'objectif divisé sur 5 jours.</p>
+      <div class="card">
+        <div class="card-head">
+          <h2>Horaires</h2>
+          <button class="btn ghost small" id="copyMon">Copier lundi → vendredi</button>
+        </div>
+        <div class="days" id="schedDays"></div>
+        <div class="muted small" id="schedTotal" style="margin-top:10px"></div>
+      </div>
 
-  <div class="row"><h2>Journal</h2><button id="csv">Exporter en CSV</button></div>
-  <ul id="log"></ul>
-</main>
-<nav><div><button id="start">1 · Début</button><button id="stop">2 · Fin</button></div></nav>
+      <div class="card">
+        <h2>Jours exclus</h2>
+        <div class="row">
+          <input type="date" id="skipDate" aria-label="Date à exclure" style="flex:1">
+          <button class="btn" id="skipAdd">Exclure</button>
+        </div>
+        <div class="chips" id="skipList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REGLAGES -->
+  <section id="panel-reglages" role="tabpanel" aria-labelledby="tab-reglages" hidden>
+    <div class="card">
+      <h2>Objectif</h2>
+      <div class="field">
+        <label for="quota">Heures par semaine</label>
+        <input id="quota" type="number" min="1" max="100" step="0.5" style="max-width:120px">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Connexion GitHub</h2>
+      <div class="field">
+        <label for="token">Jeton d'accès</label>
+        <div class="row">
+          <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+          <button class="btn" id="tokenShow" aria-label="Afficher le jeton">Afficher</button>
+        </div>
+        <span class="muted small">Stocké uniquement dans ce navigateur. Droits requis : Contents en lecture et écriture sur ce dépôt.</span>
+      </div>
+      <button class="btn primary" id="syncNow">Synchroniser maintenant</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Derniers lancements</h2><button class="btn ghost small" id="runsRefresh">Actualiser</button></div>
+      <ul class="list" id="runs"><li class="empty">Chargement…</li></ul>
+    </div>
+  </section>
+</div>
 
 <script>
-const KEY = "mes-heures", $ = id => document.getElementById(id);
+const KEY = "mes-heures", TOKEN_KEY = "mes-heures-token", REPO = "Lyrisad/Test_Portfolio";
 const NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const FULL = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const $ = id => document.getElementById(id);
+
+// ---------- Donnees ----------
 let data = {quota: 20, sessions: []}, offset = 0;
 try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch {}
-
-data.plans ||= {};
-const save = () => { localStorage.setItem(KEY, JSON.stringify(data)); render(); };
-const open = () => data.sessions.find(s => !s.end);
-const fmt = ms => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
-const day = t => new Date(t).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit"});
-const hour = t => new Date(t).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
-
-function monday() {
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * offset);
-  return d;
+data.sessions ||= [];
+if (!data.schedule) {
+  // Reprise de l'ancien planning par semaine (le plus recent), sinon horaire vide.
+  const weeks = Object.keys(data.plans || {}).sort(), last = weeks.length ? data.plans[weeks.at(-1)] : null;
+  data.schedule = {active: !!last?.active, skip: [], days: NAMES.map((_, i) => {
+    const d = last?.days?.[i];
+    return {on: !!(d && !d.off && d.start && d.end && d.start < d.end), start: d?.start || "09:00", end: d?.end || "17:00"};
+  })};
 }
+const S = data.schedule;
+const persist = () => localStorage.setItem(KEY, JSON.stringify(data));
+
+// ---------- Outils ----------
+const fmt = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+const dShort = t => new Date(t).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit"});
+const hm = t => new Date(t).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const iso = d => d.toLocaleDateString("sv-SE");
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-// Temps compris dans [from, to[ : une session qui passe minuit est répartie sur les deux jours.
-const spent = (from, to) => data.sessions.reduce((sum, s) =>
-  sum + Math.max(0, Math.min(s.end || Date.now(), to) - Math.max(s.start, from)), 0);
+const openSession = () => data.sessions.find(s => !s.end);
+function monday(off = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * off); return d; }
+const spent = (from, to) => data.sessions.reduce((sum, s) => sum + Math.max(0, Math.min(s.end || Date.now(), to) - Math.max(s.start, from)), 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 
-const weekKey = () => monday().toLocaleDateString("sv-SE");
-const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-
-function renderPlan() {
-  const plan = data.plans[weekKey()], active = !!plan?.active;
-  $("toggle").textContent = active ? "Désactiver la semaine" : "Activer la semaine";
-  $("plan").innerHTML = !active ? "" : NAMES.map((name, i) => {
-    const d = plan.days[i] || {};
-    return `<div class="plan${d.off ? " off" : ""}" data-day="${i}"><div class="row"><span class="name">${name}</span><button class="skip">${d.off ? "Réintégrer ce jour" : "Exclure ce jour"}</button></div><div class="range"><i></i>` + ["start", "end"].map(k =>
-      `<input type="range" min="0" max="1439" step="1" data-key="${k}" ${d.off ? "disabled" : ""} value="${d[k] ? minutes(d[k]) : 0}" aria-label="${name}, ${k === "start" ? "début" : "fin"}">`).join("") + `</div><div class="exact"><input type="time" ${d.off ? "disabled" : ""} aria-label="${name}, début exact"><input type="time" ${d.off ? "disabled" : ""} aria-label="${name}, fin exacte"><output></output></div></div>`;
-  }).join("");
-  document.querySelectorAll(".plan").forEach(paint);
-  renderPlanned();
+// ---------- Onglets ----------
+const tabs = [...document.querySelectorAll("[role=tab]")];
+function showTab(tab) {
+  tabs.forEach(t => { const on = t === tab; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; });
+  if (tab.id === "tab-reglages") loadRuns();
 }
+tabs.forEach((t, i) => {
+  t.onclick = () => showTab(t);
+  t.onkeydown = e => { const d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); showTab(n); } };
+});
 
-const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-function paint(row) {
-  const [a, b] = [...row.querySelectorAll("input[type=range]")].map(x => Number(x.value));
-  const exact = row.querySelectorAll("input[type=time]");
-  exact[0].value = clock(a);
-  exact[1].value = clock(b);
-  const bar = row.querySelector("i");
-  bar.style.left = a / 14.39 + "%";
-  bar.style.width = (b - a) / 14.39 + "%";
-  row.querySelector("output").textContent = row.classList?.contains("off") ? "Exclu" : b > a ? fmt((b - a) * 60000) : "Repos";
-}
-
-function renderPlanned() {
-  const plan = data.plans[weekKey()];
-  if (!plan?.active) { $("planned").textContent = "Semaine désactivée."; return; }
-  let total = 0;
-  plan.days.forEach(d => {
-    if (d?.off || !d?.start || !d?.end) return;
-    total += Math.max(0, minutes(d.end) - minutes(d.start));
-  });
-  $("planned").textContent = `Prévu : ${fmt(total * 60000)} sur ${data.quota} h.`;
-}
-
-function render() {
-  const first = monday(), end = addDays(first, 7), goal = data.quota * 3600000;
+// ---------- Suivi ----------
+function renderSuivi() {
+  const first = monday(offset), end = addDays(first, 7), goal = data.quota * 3600000;
   const total = spent(+first, +end), pct = Math.min(100, total / goal * 100), left = Math.max(0, goal - total);
-  $("week").textContent = `Semaine du ${day(first)}`;
+  $("week").textContent = offset === 0 ? `Semaine du ${dShort(first)}` : `${dShort(first)} – ${dShort(addDays(first, 6))}`;
   $("total").textContent = fmt(total);
+  $("goalLine").textContent = `sur ${data.quota} h d'objectif`;
   $("fill").style.width = pct + "%";
-  $("ruler").setAttribute("aria-label", `${Math.round(pct)} % de l'objectif`);
-  renderPlanned();
+  $("progress").setAttribute("aria-valuenow", Math.round(pct));
   const daysLeft = 7 - (new Date().getDay() + 6) % 7;
-  $("rest").textContent = !left ? "Objectif atteint." : offset < 0 ? `Il manquait ${fmt(left)}.` : offset > 0 ? "Semaine à venir."
+  $("rest").textContent = !left ? "Objectif atteint 🎉" : offset < 0 ? `Il manquait ${fmt(left)}.` : offset > 0 ? "Semaine à venir."
     : `Reste ${fmt(left)}, soit ${fmt(left / daysLeft)} par jour jusqu'à dimanche.`;
-  if (document.activeElement !== $("quota")) $("quota").value = data.quota;
 
-  $("days").innerHTML = NAMES.map((name, i) => {
-    const v = spent(+addDays(first, i), +addDays(first, i + 1)), max = goal / 2.5;
-    return `<div class="day"><span>${name}</span><div class="track"><i style="width:${Math.min(100, v / max * 100)}%"></i><b style="left:50%"></b></div><span>${fmt(v)}</span></div>`;
+  const todayIdx = offset === 0 ? (new Date().getDay() + 6) % 7 : -1, dayGoal = goal / 5;
+  $("days").innerHTML = NAMES.map((n, i) => {
+    const v = spent(+addDays(first, i), +addDays(first, i + 1));
+    return `<div class="bar${i === todayIdx ? " today" : ""}"><span>${n}</span><div class="track"><i style="width:${Math.min(100, v / dayGoal * 100)}%"></i></div><span>${fmt(v)}</span></div>`;
   }).join("");
 
-  const cur = open(), long = cur && Date.now() - cur.start > 10 * 3600000;
-  $("state").textContent = !cur ? "Aucune session en cours."
-    : `En cours depuis ${hour(cur.start)} (${fmt(Date.now() - cur.start)}).` + (long ? " Avez-vous oublié la fin ?" : "");
-  $("state").className = long ? "warn" : "";
+  const cur = openSession(), long = cur && Date.now() - cur.start > 10 * 3600000;
+  $("state").textContent = !cur ? "Aucune session en cours." : `En cours depuis ${hm(cur.start)} · ${fmt(Date.now() - cur.start)}` + (long ? " — avez-vous oublié de terminer ?" : "");
+  $("state").className = "status" + (long ? " warn" : "");
   $("start").disabled = !!cur;
   $("stop").disabled = !cur;
 
   const rows = data.sessions.filter(s => s.start >= +first && s.start < +end).sort((a, b) => b.start - a.start);
-  $("log").innerHTML = rows.map(s =>
-    `<li><span>${day(s.start)}, ${hour(s.start)} à ${s.end ? hour(s.end) : "…"}<br><span class="muted">${fmt((s.end || Date.now()) - s.start)}</span></span><button data-id="${Number(s.start)}">Supprimer</button></li>`
-  ).join("") || "<li class='muted'>Aucune session cette semaine. Touchez « 1 · Début » quand vous commencez.</li>";
+  $("log").innerHTML = rows.map(s => `<li><div><div>${dShort(s.start)} · ${hm(s.start)} → ${s.end ? hm(s.end) : "en cours"}</div><div class="muted small">${fmt((s.end || Date.now()) - s.start)}</div></div><button class="btn ghost small" data-id="${s.start}">Supprimer</button></li>`).join("")
+    || `<li class="empty">Aucune session cette semaine.</li>`;
 }
-
-$("start").onclick = () => { if (!open()) { data.sessions.push({start: Date.now(), end: null}); offset = 0; renderPlan(); save(); } };
-$("stop").onclick = () => { const s = open(); if (s) { s.end = Date.now(); save(); } };
-$("prev").onclick = () => { offset--; renderPlan(); render(); };
-$("next").onclick = () => { offset++; renderPlan(); render(); };
-$("toggle").onclick = () => {
-  const plan = data.plans[weekKey()] ||= {active: false, days: []};
-  plan.active = !plan.active; save(); renderPlan();
-};
-$("plan").onclick = e => {
-  const button = e.target.closest(".skip");
-  if (!button) return;
-  const i = button.closest(".plan").dataset.day, day = data.plans[weekKey()].days[i] ||= {};
-  day.off = !day.off; save(); renderPlan();
-};
-$("plan").oninput = e => {
-  const row = e.target.closest(".plan"), [a, b] = row.querySelectorAll("input[type=range]");
-  let moved = e.target;
-  if (moved.type === "time") {
-    if (!moved.value) return;
-    const slider = moved === row.querySelectorAll("input[type=time]")[0] ? a : b;
-    slider.value = minutes(moved.value);
-    moved = slider;
-  }
-  // Un point qui dépasse l'autre l'entraîne avec lui.
-  if (Number(a.value) > Number(b.value)) (moved === a ? b : a).value = moved.value;
-  data.plans[weekKey()].days[row.dataset.day] = {start: clock(Number(a.value)), end: clock(Number(b.value))};
-  paint(row); save();
-};
-$("quota").onchange = e => { const v = Number(e.target.value); if (v > 0) data.quota = v; save(); };
-$("log").onclick = e => {
-  const id = Number(e.target.dataset.id);
-  if (id && confirm("Supprimer cette session ?")) { data.sessions = data.sessions.filter(s => s.start !== id); save(); }
-};
+$("start").onclick = () => { if (!openSession()) { data.sessions.push({start: Date.now(), end: null}); offset = 0; persist(); renderSuivi(); } };
+$("stop").onclick = () => { const s = openSession(); if (s) { s.end = Date.now(); persist(); renderSuivi(); } };
+$("prev").onclick = () => { offset--; renderSuivi(); };
+$("next").onclick = () => { offset++; renderSuivi(); };
+$("log").onclick = e => { const id = Number(e.target.dataset.id); if (id && confirm("Supprimer cette session ?")) { data.sessions = data.sessions.filter(s => s.start !== id); persist(); renderSuivi(); } };
 $("csv").onclick = () => {
   const lines = data.sessions.map(s => [new Date(s.start).toISOString(), s.end ? new Date(s.end).toISOString() : "", s.end ? Math.round((s.end - s.start) / 60000) : ""].join(";"));
   const a = document.createElement("a");
@@ -224,29 +316,111 @@ $("csv").onclick = () => {
   a.download = "mes-heures.csv"; a.click();
 };
 
-// --- Envoi du planning dans le depot (lu par le workflow toutes les 10 min) ---
-const REPO = "Lyrisad/Test_Portfolio", TOKEN_KEY = "mes-heures-token";
-$("token").value = localStorage.getItem(TOKEN_KEY) || "";
-$("token").onchange = e => localStorage.setItem(TOKEN_KEY, e.target.value.trim());
-$("sync").onclick = async () => {
-  const token = $("token").value.trim(), url = `https://api.github.com/repos/${REPO}/contents/planning.json`;
-  if (!token) { $("syncState").textContent = "Collez d'abord votre jeton GitHub."; return; }
+// ---------- Planning ----------
+function nextLaunch() {
+  if (!S.active) return null;
+  const now = new Date();
+  for (let k = 0; k < 15; k++) {
+    const d = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), k), i = (d.getDay() + 6) % 7, day = S.days[i];
+    if (!day.on || day.start >= day.end || S.skip.includes(iso(d))) continue;
+    for (const [t, label] of [[day.start, "Début"], [day.end, "Fin"]]) {
+      const at = new Date(d); at.setHours(0, mins(t), 0, 0);
+      if (at > now) return {at, label, k};
+    }
+  }
+  return null;
+}
+function renderPlanning() {
+  $("schedOn").checked = S.active;
+  $("schedBody").classList.toggle("disabled-block", !S.active);
+  $("schedDays").innerHTML = S.days.map((d, i) => `
+    <div class="day${d.on ? "" : " off"}" data-i="${i}">
+      <span class="name">${NAMES[i]}</span>
+      <label class="switch"><input type="checkbox" data-k="on" ${d.on ? "checked" : ""} aria-label="Activer le ${FULL[i]}"><span></span></label>
+      <div class="times">
+        <input type="time" data-k="start" value="${d.start}" ${d.on ? "" : "disabled"} aria-label="Début le ${FULL[i]}">
+        <span class="muted">→</span>
+        <input type="time" data-k="end" value="${d.end}" ${d.on ? "" : "disabled"} aria-label="Fin le ${FULL[i]}">
+      </div>
+      <span class="dur">${!d.on ? "Repos" : d.start < d.end ? fmt((mins(d.end) - mins(d.start)) * 60000) : "Horaire invalide"}</span>
+    </div>`).join("");
+  const total = S.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0);
+  $("schedTotal").textContent = `Total prévu : ${fmt(total * 60000)} par semaine (objectif ${data.quota} h).`;
+  const today = iso(new Date());
+  S.skip = S.skip.filter(x => x >= today).sort();
+  $("skipList").innerHTML = S.skip.map(x => `<span class="chip">${new Date(x + "T12:00").toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"})}<button data-skip="${x}" aria-label="Retirer le ${x}">✕</button></span>`).join("")
+    || `<span class="muted small">Aucun jour exclu.</span>`;
+  const n = nextLaunch();
+  $("nextText").textContent = !n ? "Aucun lancement prévu" : `${n.label} · ${n.k === 0 ? "aujourd'hui" : n.k === 1 ? "demain" : n.at.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "short"})} à ${hm(n.at)}`;
+}
+function schedChanged() { persist(); renderPlanning(); queueSync(); }
+$("schedOn").onchange = e => { S.active = e.target.checked; schedChanged(); };
+$("schedDays").onchange = e => {
+  const row = e.target.closest(".day"), k = e.target.dataset.k; if (!row || !k) return;
+  const d = S.days[row.dataset.i];
+  if (k === "on") d.on = e.target.checked; else if (e.target.value) d[k] = e.target.value;
+  schedChanged();
+};
+$("copyMon").onclick = () => { const m = S.days[0]; for (let i = 1; i < 5; i++) S.days[i] = {...m}; schedChanged(); };
+$("skipAdd").onclick = () => { const v = $("skipDate").value; if (v && !S.skip.includes(v)) { S.skip.push(v); $("skipDate").value = ""; schedChanged(); } };
+$("skipList").onclick = e => { const v = e.target.dataset.skip; if (v) { S.skip = S.skip.filter(x => x !== v); schedChanged(); } };
+
+// ---------- Synchronisation GitHub ----------
+let syncTimer;
+function setPill(text, cls = "") { $("syncPill").textContent = text; $("syncPill").className = "pill " + cls; }
+function queueSync() { clearTimeout(syncTimer); setPill("Modifications en attente", "warn"); syncTimer = setTimeout(sync, 1200); }
+async function sync() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) { setPill("Jeton manquant", "warn"); return; }
+  const url = `https://api.github.com/repos/${REPO}/contents/planning.json`;
   const headers = {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json"};
-  const body = JSON.stringify({timezone: "Europe/Paris", weeks: data.plans}, null, 2) + "\n";
-  $("syncState").textContent = "Envoi…";
+  const body = JSON.stringify({timezone: "Europe/Paris", active: S.active, days: S.days, skip: S.skip}, null, 2) + "\n";
+  setPill("Synchronisation…");
   try {
-    const cur = await fetch(url + "?ref=main", {headers});
+    const cur = await fetch(url + "?ref=main", {headers, cache: "no-store"});
     const sha = cur.ok ? (await cur.json()).sha : undefined;
     const res = await fetch(url, {method: "PUT", headers, body: JSON.stringify({
       message: "Mise à jour du planning", branch: "main", sha,
       content: btoa(String.fromCharCode(...new TextEncoder().encode(body)))})});
-    $("syncState").textContent = res.ok ? `Planning envoyé à ${hour(Date.now())}.` : `Échec de l'envoi (${res.status}). Vérifiez le jeton.`;
-  } catch { $("syncState").textContent = "Échec de l'envoi (réseau)."; }
-};
+    if (res.ok) { data.lastSync = Date.now(); persist(); setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok"); }
+    else setPill(res.status === 401 || res.status === 403 ? "Jeton refusé" : `Erreur ${res.status}`, "bad");
+  } catch { setPill("Hors ligne", "bad"); }
+}
 
-renderPlan();
-render();
-setInterval(render, 15000);
+// ---------- Reglages ----------
+$("quota").value = data.quota;
+$("quota").onchange = e => { const v = Number(e.target.value); if (v > 0) { data.quota = v; persist(); renderSuivi(); renderPlanning(); } };
+$("token").value = localStorage.getItem(TOKEN_KEY) || "";
+$("token").onchange = e => { localStorage.setItem(TOKEN_KEY, e.target.value.trim()); sync(); };
+$("tokenShow").onclick = () => { const t = $("token"), show = t.type === "password"; t.type = show ? "text" : "password"; $("tokenShow").textContent = show ? "Masquer" : "Afficher"; };
+$("syncNow").onclick = sync;
+
+// Les lancements planifies sont notes par le workflow dans .github/state/done.txt
+// (une ligne "AAAA-MM-JJ-bash1" ou "-bash2" par lancement).
+async function loadRuns() {
+  const token = localStorage.getItem(TOKEN_KEY), headers = {Accept: "application/vnd.github.raw+json"};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const link = `<li><a class="small" href="https://github.com/${REPO}/actions/workflows/warp.yml" target="_blank" rel="noopener">Voir le détail sur GitHub ↗</a></li>`;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/contents/.github/state/done.txt?ref=main`, {headers, cache: "no-store"});
+    if (res.status === 404) { $("runs").innerHTML = `<li class="empty">Aucun lancement automatique pour l'instant.</li>` + link; return; }
+    if (!res.ok) throw 0;
+    const keys = (await res.text()).split(/\s+/).filter(k => /^\d{4}-\d{2}-\d{2}-bash[12]$/.test(k)).reverse().slice(0, 8);
+    $("runs").innerHTML = keys.map(k => {
+      const date = new Date(k.slice(0, 10) + "T12:00"), start = k.endsWith("bash1");
+      return `<li class="run"><div><div>${start ? "Début" : "Fin"}</div><div class="when">${date.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})}</div></div><span class="pill ${start ? "ok" : ""}">${start ? "bash1" : "bash2"}</span></li>`;
+    }).join("") + link;
+  } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + link; }
+}
+$("runsRefresh").onclick = loadRuns;
+
+// ---------- Demarrage ----------
+persist();
+renderSuivi();
+renderPlanning();
+if (data.lastSync) setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok");
+else if (!localStorage.getItem(TOKEN_KEY)) setPill("Jeton manquant", "warn");
+setInterval(() => { renderSuivi(); if (!$("panel-planning").hidden) renderPlanning(); }, 15000);
 </script>
 </body>
 </html>
