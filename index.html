@@ -75,6 +75,14 @@ input[type=number]{width:80px}
   <div id="plan"></div>
   <p id="planned" class="muted"></p>
 
+  <h2>Lancements automatiques</h2>
+  <div class="card">
+    <label class="row">Jeton GitHub <input id="token" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1;background:var(--soft);border:0;border-radius:10px;padding:6px 8px"></label>
+    <p class="muted">Le jeton reste dans ce navigateur. Il n'est jamais publié.</p>
+    <button id="sync">Envoyer le planning sur GitHub</button>
+    <p id="syncState" aria-live="polite" class="muted"></p>
+  </div>
+
   <h2>Heures faites par jour</h2>
   <div id="days" class="card"></div>
   <p class="muted">Le trait indique l'objectif divisé sur 5 jours.</p>
@@ -214,6 +222,26 @@ $("csv").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["debut;fin;minutes\n" + lines.join("\n")], {type: "text/csv"}));
   a.download = "mes-heures.csv"; a.click();
+};
+
+// --- Envoi du planning dans le depot (lu par le workflow toutes les 10 min) ---
+const REPO = "Lyrisad/Test_Portfolio", TOKEN_KEY = "mes-heures-token";
+$("token").value = localStorage.getItem(TOKEN_KEY) || "";
+$("token").onchange = e => localStorage.setItem(TOKEN_KEY, e.target.value.trim());
+$("sync").onclick = async () => {
+  const token = $("token").value.trim(), url = `https://api.github.com/repos/${REPO}/contents/planning.json`;
+  if (!token) { $("syncState").textContent = "Collez d'abord votre jeton GitHub."; return; }
+  const headers = {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json"};
+  const body = JSON.stringify({timezone: "Europe/Paris", weeks: data.plans}, null, 2) + "\n";
+  $("syncState").textContent = "Envoi…";
+  try {
+    const cur = await fetch(url + "?ref=main", {headers});
+    const sha = cur.ok ? (await cur.json()).sha : undefined;
+    const res = await fetch(url, {method: "PUT", headers, body: JSON.stringify({
+      message: "Mise à jour du planning", branch: "main", sha,
+      content: btoa(String.fromCharCode(...new TextEncoder().encode(body)))})});
+    $("syncState").textContent = res.ok ? `Planning envoyé à ${hour(Date.now())}.` : `Échec de l'envoi (${res.status}). Vérifiez le jeton.`;
+  } catch { $("syncState").textContent = "Échec de l'envoi (réseau)."; }
 };
 
 renderPlan();
