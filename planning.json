@@ -1,42 +1,45 @@
 {
   "timezone": "Europe/Paris",
-  "active": false,
-  "days": [
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
-    },
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
-    },
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
-    },
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
-    },
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
-    },
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
-    },
-    {
-      "on": false,
-      "start": "09:00",
-      "end": "17:00"
+  "active": true,
+  "weeks": {
+    "2026-12-07": {
+      "days": [
+        {
+          "on": true,
+          "start": "09:00",
+          "end": "17:00"
+        },
+        {
+          "on": false,
+          "start": "09:00",
+          "end": "17:00"
+        },
+        {
+          "on": false,
+          "start": "09:00",
+          "end": "17:00"
+        },
+        {
+          "on": false,
+          "start": "09:00",
+          "end": "17:00"
+        },
+        {
+          "on": false,
+          "start": "09:00",
+          "end": "17:00"
+        },
+        {
+          "on": false,
+          "start": "09:00",
+          "end": "17:00"
+        },
+        {
+          "on": false,
+          "start": "00:00",
+          "end": "00:00"
+        }
+      ]
     }
-  ],
-  "skip": []
+  }
 }
