@@ -170,12 +170,12 @@ html,body{overscroll-behavior-y:contain}
 <div id="ptr" aria-hidden="true"><i></i></div>
 
 <!-- CONNEXION -->
-<div id="login" class="login" hidden>
+<div id="login" class="login">
   <div class="login-card">
     <img src="icons/icon-192.png" alt="" width="72" height="72">
     <h1>TunnelLauncher</h1>
-    <p class="muted small" id="lHint"></p>
-    <form id="lForm" autocomplete="on">
+    <p class="muted small" id="lHint">Chargement…</p>
+    <form id="lForm" autocomplete="on" hidden>
       <input id="lEmail" type="email" name="username" autocomplete="username" placeholder="Email" required>
       <input id="lPass" type="password" name="password" autocomplete="current-password" placeholder="Mot de passe" required>
       <input id="lPass2" type="password" autocomplete="new-password" placeholder="Confirmer le mot de passe" hidden>
@@ -184,7 +184,7 @@ html,body{overscroll-behavior-y:contain}
       <button class="btn primary" id="lSubmit">Se connecter</button>
       <p class="err" id="lErr" role="alert"></p>
     </form>
-    <button class="btn ghost small" id="lReset" type="button">Mot de passe oublié ?</button>
+    <button class="btn ghost small" id="lReset" type="button" hidden>Mot de passe oublié ?</button>
   </div>
 </div>
 
@@ -309,7 +309,7 @@ html,body{overscroll-behavior-y:contain}
           <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
           <button class="btn" id="tokenShow" aria-label="Afficher le jeton">Afficher</button>
         </div>
-        <span class="muted small">Chiffré sur cet appareil avec votre mot de passe. Droits requis sur ce dépôt : <b>Contents</b> et <b>Actions</b> en lecture et écriture.</span>
+        <span class="muted small">Chiffré avec le mot de passe du compte (jamais stocké en clair). Droits requis sur ce dépôt : <b>Contents</b> et <b>Actions</b> en lecture et écriture.</span>
       </div>
       <button class="btn primary" id="syncNow">Synchroniser maintenant</button>
     </div>
@@ -708,79 +708,114 @@ async function refreshAll() { await Promise.all([pull(), loadRuns()]); renderSui
   });
 })();
 
-// ---------- Connexion ----------
-// Le jeton GitHub est chiffre sur l'appareil (AES-GCM) avec une cle derivee de l'email
-// et du mot de passe (PBKDF2, 310 000 tours). Rien n'est envoye nulle part : sans le bon
-// identifiant, le jeton reste illisible. "Rester connecte" garde la session 30 jours.
+// ---------- Connexion (compte unique) ----------
+// Un seul compte, partage par tous les appareils : auth.json dans le depot contient le jeton
+// GitHub chiffre (AES-GCM) avec une cle derivee de l'email et du mot de passe (PBKDF2,
+// 600 000 tours). Ni l'email ni le mot de passe ne sont stockes. Creer ou remplacer ce
+// compte demande d'ecrire dans le depot, donc le jeton : personne d'autre ne peut le faire.
 const Auth = (() => {
-  const VAULT = "tl-vault", SESSION = "tl-session", DAYS = 30, enc = new TextEncoder();
+  const CACHE = "tl-auth", SESSION = "tl-session", LAST = "tl-email", DAYS = 30, ITER = 600000, enc = new TextEncoder();
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
   const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  let key = null, email = "";
-  const vault = () => { try { return JSON.parse(localStorage.getItem(VAULT)); } catch { return null; } };
-  async function derive(mail, pass, salt) {
-    const base = await crypto.subtle.importKey("raw", enc.encode(mail.trim().toLowerCase() + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+  const norm = m => m.trim().toLowerCase();
+  let key = null, email = "", V = null;
+  localStorage.removeItem("tl-vault");  // ancienne version (compte par appareil)
+
+  async function fetchVault() {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${REPO}/contents/auth.json?ref=main`,
+        {headers: {Accept: "application/vnd.github.raw+json"}, cache: "no-store"});
+      if (r.ok) { V = await r.json(); localStorage.setItem(CACHE, JSON.stringify(V)); }
+      else if (r.status === 404) { V = null; localStorage.removeItem(CACHE); }
+      else throw 0;
+    } catch { try { V = JSON.parse(localStorage.getItem(CACHE)); } catch { V = null; } }
+    return V;
   }
-  async function seal(k, salt, mail, token) {
+  async function derive(mail, pass, salt, iter) {
+    const base = await crypto.subtle.importKey("raw", enc.encode(norm(mail) + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: iter, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+  }
+  async function seal(k, salt, token) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, k, enc.encode(token));
-    localStorage.setItem(VAULT, JSON.stringify({v: 1, email: mail.trim().toLowerCase(), salt: b64(salt), iv: b64(iv), ct: b64(ct)}));
+    return {v: 2, iter: ITER, salt: b64(salt), iv: b64(iv), ct: b64(ct)};
   }
   async function open(mail, pass) {
-    const v = vault(), k = await derive(mail, pass, unb64(v.salt));
-    const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(v.iv)}, k, unb64(v.ct)); // echoue si mauvais identifiant
+    const k = await derive(mail, pass, unb64(V.salt), V.iter || ITER);
+    const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(V.iv)}, k, unb64(V.ct)); // echoue si mauvais identifiant
     return {k, token: new TextDecoder().decode(pt)};
   }
-  function remember(on) {
+  // Ecrit auth.json dans le depot avec le jeton : prouve aussi que le jeton est valide.
+  async function publish(v, token) {
+    const url = `https://api.github.com/repos/${REPO}/contents/auth.json`;
+    const headers = {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json"};
+    const cur = await fetch(url + "?ref=main", {headers, cache: "no-store"});
+    const sha = cur.ok ? (await cur.json()).sha : undefined;
+    const res = await fetch(url, {method: "PUT", headers, body: JSON.stringify({
+      message: "Compte TunnelLauncher", branch: "main", sha, content: btoa(JSON.stringify(v, null, 2) + "\n")})});
+    if (!res.ok) throw res.status === 401 || res.status === 403 || res.status === 404
+      ? "Jeton refusé : il doit avoir accès à ce dépôt avec Contents en lecture et écriture." : `Erreur GitHub ${res.status}.`;
+    V = v; localStorage.setItem(CACHE, JSON.stringify(v));
+  }
+  function remember(keep) {
     const s = JSON.stringify({token: TOKEN, email, exp: Date.now() + DAYS * 864e5});
     sessionStorage.setItem(SESSION, s);
-    if (on) localStorage.setItem(SESSION, s); else localStorage.removeItem(SESSION);
-  }
-  function resume() {
-    for (const store of [sessionStorage, localStorage]) {
-      try { const s = JSON.parse(store.getItem(SESSION)); if (s && s.exp > Date.now()) { TOKEN = s.token || ""; email = s.email || ""; return true; } } catch {}
-    }
-    return false;
+    if (keep) localStorage.setItem(SESSION, s); else localStorage.removeItem(SESSION);
+    localStorage.setItem(LAST, email);
   }
   return {
-    vault, resume, get email() { return email; },
+    fetchVault, get exists() { return !!V; }, get email() { return email; }, lastEmail: () => localStorage.getItem(LAST) || "",
+    resume() {
+      for (const store of [sessionStorage, localStorage]) {
+        try { const s = JSON.parse(store.getItem(SESSION)); if (s && s.exp > Date.now()) { TOKEN = s.token || ""; email = s.email || ""; return true; } } catch {}
+      }
+      return false;
+    },
     async create(mail, pass, token, keep) {
-      const salt = crypto.getRandomValues(new Uint8Array(16));
-      key = await derive(mail, pass, salt); email = mail.trim().toLowerCase(); TOKEN = token;
-      await seal(key, salt, mail, token); remember(keep);
+      if (!token) throw "Collez votre jeton GitHub : il prouve que vous êtes le propriétaire.";
+      const salt = crypto.getRandomValues(new Uint8Array(16)), k = await derive(mail, pass, salt, ITER);
+      await publish(await seal(k, salt, token), token);
+      key = k; TOKEN = token; email = norm(mail); remember(keep);
     },
     async login(mail, pass, keep) {
-      const r = await open(mail, pass); key = r.k; TOKEN = r.token; email = mail.trim().toLowerCase(); remember(keep);
+      const r = await open(mail, pass); key = r.k; TOKEN = r.token; email = norm(mail); remember(keep);
     },
     async changeToken(token) {
-      const v = vault(); if (!v) return false;
+      if (!V) await fetchVault();
+      if (!V) return false;
+      let mail = email;
       if (!key) {  // connecte via "Rester connecte" : on redemande le mot de passe pour rechiffrer
-        const pass = prompt("Mot de passe pour enregistrer le nouveau jeton :"); if (!pass) return false;
-        try { key = (await open(v.email, pass)).k; } catch { alert("Mot de passe incorrect."); return false; }
+        const pass = prompt("Mot de passe du compte pour enregistrer le nouveau jeton :"); if (!pass) return false;
+        try { key = (await open(mail, pass)).k; } catch { alert("Mot de passe incorrect."); return false; }
       }
-      TOKEN = token; await seal(key, unb64(v.salt), v.email, token);
-      remember(!!localStorage.getItem(SESSION)); return true;
+      try { await publish(await seal(key, unb64(V.salt), token), token); }
+      catch (e) { alert(typeof e === "string" ? e : "Impossible d'enregistrer le jeton."); return false; }
+      TOKEN = token; remember(!!localStorage.getItem(SESSION)); return true;
     },
     logout() { localStorage.removeItem(SESSION); sessionStorage.removeItem(SESSION); key = null; TOKEN = ""; },
-    reset() { this.logout(); localStorage.removeItem(VAULT); },
   };
 })();
 
-function showLogin() {
-  const setup = !Auth.vault();
+let loginMode = "login";  // login | setup | reset
+async function showLogin(mode) {
   $("app").hidden = true; $("login").hidden = false;
-  $("lPass2").hidden = $("lToken").hidden = !setup;
-  $("lPass2").required = setup;
-  $("lPass").autocomplete = setup ? "new-password" : "current-password";
-  $("lReset").hidden = setup;
-  $("lSubmit").textContent = setup ? "Créer mon accès" : "Se connecter";
-  $("lHint").textContent = setup
-    ? "Première connexion sur cet appareil : choisissez votre email et votre mot de passe, et collez votre jeton GitHub. Il sera chiffré avec ce mot de passe."
-    : "Connectez-vous pour accéder à vos entrées et sorties.";
-  if (!setup) $("lEmail").value = Auth.vault().email || "";
-  // Ancien jeton enregistre en clair : repris puis supprime a la creation de l'acces.
-  if (setup && localStorage.getItem(TOKEN_KEY)) $("lToken").value = localStorage.getItem(TOKEN_KEY);
+  $("lHint").textContent = "Chargement…"; $("lForm").hidden = true; $("lReset").hidden = true;
+  await Auth.fetchVault();
+  loginMode = !Auth.exists ? "setup" : mode === "reset" ? "reset" : "login";
+  const create = loginMode !== "login";
+  $("lForm").hidden = false;
+  $("lPass2").hidden = $("lToken").hidden = !create;
+  $("lPass2").required = create;
+  $("lPass").autocomplete = create ? "new-password" : "current-password";
+  $("lReset").hidden = loginMode === "setup";
+  $("lReset").textContent = loginMode === "reset" ? "← Retour à la connexion" : "Mot de passe oublié ?";
+  $("lSubmit").textContent = loginMode === "setup" ? "Créer le compte" : loginMode === "reset" ? "Réinitialiser le compte" : "Se connecter";
+  $("lHint").textContent = {
+    setup: "Configuration unique : choisissez l'email et le mot de passe du compte, puis collez votre jeton GitHub. Ce sera le seul compte, valable sur tous vos appareils.",
+    reset: "Choisissez un nouveau mot de passe et recollez votre jeton GitHub. Seul le propriétaire du jeton peut réinitialiser le compte.",
+    login: "Connectez-vous pour accéder à vos entrées et sorties."}[loginMode];
+  $("lEmail").value ||= Auth.lastEmail();
+  if (create && localStorage.getItem(TOKEN_KEY)) $("lToken").value = localStorage.getItem(TOKEN_KEY);
   $("lErr").textContent = "";
   ($("lEmail").value ? $("lPass") : $("lEmail")).focus();
 }
@@ -788,10 +823,12 @@ $("lForm").onsubmit = async e => {
   e.preventDefault();
   const mail = $("lEmail").value, pass = $("lPass").value, keep = $("lRemember").checked;
   $("lErr").textContent = ""; $("lSubmit").disabled = true;
+  const label = $("lSubmit").textContent; $("lSubmit").textContent = "Vérification…";
   try {
-    if (!Auth.vault()) {
-      if (pass.length < 6) throw "Mot de passe trop court (6 caractères minimum).";
+    if (loginMode !== "login") {
+      if (pass.length < 10) throw "Mot de passe trop court : 10 caractères minimum.";
       if (pass !== $("lPass2").value) throw "Les deux mots de passe ne correspondent pas.";
+      if (loginMode === "reset" && !confirm("Remplacer le mot de passe du compte ? Les autres appareils devront se reconnecter avec le nouveau.")) throw "";
       await Auth.create(mail, pass, $("lToken").value.trim(), keep);
       localStorage.removeItem(TOKEN_KEY);
     } else {
@@ -801,12 +838,9 @@ $("lForm").onsubmit = async e => {
     $("lPass").value = $("lPass2").value = $("lToken").value = "";
     startApp();
   } catch (err) { $("lErr").textContent = typeof err === "string" ? err : "Erreur : " + err.message; }
-  $("lSubmit").disabled = false;
+  $("lSubmit").disabled = false; $("lSubmit").textContent = label;
 };
-$("lReset").onclick = () => {
-  if (!confirm("Réinitialiser l'accès sur cet appareil ?\nVous devrez choisir un nouveau mot de passe et recoller votre jeton GitHub.")) return;
-  Auth.reset(); showLogin();
-};
+$("lReset").onclick = () => showLogin(loginMode === "reset" ? "login" : "reset");
 $("logout").onclick = () => { if (confirm("Se déconnecter de cet appareil ?")) { Auth.logout(); location.reload(); } };
 
 // ---------- Demarrage ----------
@@ -830,7 +864,14 @@ function startApp() {
   setInterval(renderLive, 1000);
   setInterval(() => { if (!document.hidden && !$("app").hidden) loadRuns(); }, TOKEN ? 60000 : 300000);
 }
-if (Auth.resume()) startApp(); else showLogin();
+// Une session ne vaut que si le compte unique existe (sinon : creation du compte).
+(async () => {
+  const resumed = Auth.resume();
+  await Auth.fetchVault();
+  if (!Auth.exists) { Auth.logout(); showLogin(); }
+  else if (resumed) startApp();
+  else showLogin();
+})();
 </script>
 </body>
 </html>
