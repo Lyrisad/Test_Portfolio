@@ -549,6 +549,24 @@ html,body{overscroll-behavior-y:contain}
 
 <script>
 const KEY = "mes-heures", TOKEN_KEY = "mes-heures-token", REPO = "Lyrisad/Test_Portfolio";
+// Mise a jour automatique : le telephone garde parfois l'ancienne page en cache.
+// On relit la page en ligne (sans cache) et on recharge si sa version a change.
+const APP_VERSION = "2026-12-09.3";
+async function checkUpdate() {
+  try {
+    const r = await fetch(location.pathname + "?check=" + Date.now(), {cache: "no-store"});
+    const v = r.ok && (await r.text()).match(/APP_VERSION = "([^"]+)"/)?.[1];
+    if (v && v !== APP_VERSION && sessionStorage.getItem("tl-updated") !== v) {
+      sessionStorage.setItem("tl-updated", v);  // une seule tentative par version (pas de boucle)
+      sessionStorage.removeItem("tl-booted");
+      location.replace(location.pathname + "?v=" + encodeURIComponent(v));
+      return true;
+    }
+  } catch {}
+  return false;
+}
+checkUpdate();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 const NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const FULL = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 const $ = id => document.getElementById(id);
