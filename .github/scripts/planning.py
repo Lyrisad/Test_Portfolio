@@ -74,11 +74,32 @@ def main():
         return output()
 
     script = due[-1]
+    planned = hours[0] if script == "bash1" else hours[1]
     key = f"{now.date().isoformat()}-{script}"
-    done = open(STATE, encoding="utf-8-sig").read().split() if os.path.exists(STATE) else []
-    if key in done:
+    if already_done(key, planned, now.tzinfo):
         return output()
     output(script, key)
+
+
+def already_done(key, planned, tz):
+    """Vrai si ce lancement a deja ete fait aujourd'hui A PARTIR de l'heure prevue
+    (si l'horaire est deplace plus tard dans la journee, on relance)."""
+    if not os.path.exists(STATE):
+        return False
+    with open(STATE, encoding="utf-8-sig") as f:
+        for line in f:
+            parts = line.split()
+            if not parts or parts[0] != key:
+                continue
+            if len(parts) < 2:  # ancienne ligne sans heure
+                return True
+            try:
+                at = datetime.fromisoformat(parts[1]).astimezone(tz).strftime("%H:%M")
+            except ValueError:
+                return True
+            if at >= planned:
+                return True
+    return False
 
 
 main()

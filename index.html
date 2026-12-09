@@ -428,10 +428,8 @@ function queueSync() { dirty = true; clearTimeout(syncTimer); setPill("Modificat
 // Recupere le planning enregistre sur GitHub (pour le retrouver sur tous les appareils).
 async function pull() {
   if (dirty) return;
-  const token = localStorage.getItem(TOKEN_KEY), headers = {Accept: "application/vnd.github.raw+json"};
-  if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/contents/planning.json?ref=main`, {headers, cache: "no-store"});
+    const res = await gh("contents/planning.json?ref=main", "application/vnd.github.raw+json");
     if (!res.ok || dirty) return;
     const remote = await res.json(), thisWeek = iso(monday(0));
     for (const k of Object.keys(A.weeks)) if (k >= thisWeek) delete A.weeks[k];
@@ -475,10 +473,14 @@ $("syncNow").onclick = sync;
 // Le workflow note chaque lancement dans .github/state/done.txt :
 // "AAAA-MM-JJ-bash1 2026-12-09T15:50:12+01:00 success" (anciennes lignes : la cle seule).
 let launches = [], running = null, loaded = false;
-const gh = (path, accept = "application/vnd.github+json") => {
-  const token = localStorage.getItem(TOKEN_KEY), headers = {Accept: accept};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return fetch(`https://api.github.com/repos/${REPO}/${path}`, {headers, cache: "no-store"});
+// Lecture GitHub : avec le jeton s'il marche, sinon sans (le depot est public).
+const gh = async (path, accept = "application/vnd.github+json") => {
+  const url = `https://api.github.com/repos/${REPO}/${path}`, token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    const res = await fetch(url, {headers: {Accept: accept, Authorization: `Bearer ${token}`}, cache: "no-store"});
+    if (res.status !== 401 && res.status !== 403) return res;
+  }
+  return fetch(url, {headers: {Accept: accept}, cache: "no-store"});
 };
 const dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return (h ? `${h} h ` : "") + `${String(m).padStart(h ? 2 : 1, "0")} min ${String(s % 60).padStart(2, "0")} s`; };
@@ -489,7 +491,7 @@ async function loadRuns() {
   const link = `<li><a class="small" href="https://github.com/${REPO}/actions/workflows/warp.yml" target="_blank" rel="noopener">Voir le détail sur GitHub ↗</a></li>`;
   try {
     const [logRes, runsRes] = await Promise.all([
-      gh(".github/state/done.txt?ref=main", "application/vnd.github.raw+json"),
+      gh("contents/.github/state/done.txt?ref=main", "application/vnd.github.raw+json"),
       gh("actions/workflows/warp.yml/runs?per_page=10")]);
     // Journal
     if (logRes.ok) {
