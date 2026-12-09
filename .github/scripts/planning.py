@@ -68,6 +68,10 @@ def main():
     hours = today_hours(planning, now)
     if not hours:
         return output()
+    try:
+        prenotify(hours, now)
+    except Exception as e:  # une notification ratee ne doit jamais bloquer un lancement
+        print(f"Pre-notification impossible : {e}")
 
     due = [s for t, s in zip(hours, ("bash1", "bash2")) if t <= now.strftime("%H:%M")]
     if not due:
@@ -79,6 +83,43 @@ def main():
     if already_done(key, planned, now.tzinfo):
         return output()
     output(script, key)
+
+
+def prenotify(hours, now, lead=10):
+    """Previent sur le telephone (ntfy) ~10 min avant une entree / sortie prevue.
+    Une ligne "<cle>-pre-HHMM" dans le carnet evite d'envoyer deux fois le meme rappel."""
+    import subprocess, urllib.request
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    lines = open(STATE, encoding="utf-8-sig").read().split() if os.path.exists(STATE) else []
+    for planned, script in zip(hours, ("bash1", "bash2")):
+        h, m = map(int, planned.split(":"))
+        left = (now.replace(hour=h, minute=m, second=0, microsecond=0) - now).total_seconds() / 60
+        if not 0 < left <= lead:
+            continue
+        key = f"{now.date().isoformat()}-{script}"
+        marker = f"{key}-pre-{planned.replace(':', '')}"
+        if marker in lines or already_done(key, planned, now.tzinfo):
+            continue
+        what = "Entrée" if script == "bash1" else "Sortie"
+        body = {"topic": topic, "title": f"{what} dans {max(1, round(left))} min",
+                "message": f"{what} prévue à {planned}, via Cloudflare WARP.",
+                "tags": ["alarm_clock"], "priority": 3}
+        req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=20)
+        print(f"Rappel envoye : {what} a {planned}")
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE, "a", encoding="utf-8") as f:
+            f.write(marker + "\n")
+        git = lambda *a: subprocess.run(["git", *a], check=False)
+        git("config", "user.name", "github-actions[bot]")
+        git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+        git("add", STATE)
+        git("commit", "-q", "-m", f"Rappel envoye : {marker}")
+        git("pull", "-q", "--rebase", "origin", "main")
+        git("push", "-q", "origin", "HEAD:main")
 
 
 def already_done(key, planned, tz):

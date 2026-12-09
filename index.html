@@ -143,6 +143,22 @@ html,body{overscroll-behavior-y:contain}
 #ptr.spin i{animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* Connexion */
+.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 18px calc(env(safe-area-inset-bottom) + 24px)}
+.login-card{width:100%;max-width:380px;text-align:center}
+.login-card img{border-radius:18px;box-shadow:0 12px 40px -12px rgba(91,91,214,.6)}
+.login-card h1{font-size:1.5rem;margin:16px 0 4px;letter-spacing:-.02em}
+.login-card form{display:grid;gap:10px;margin-top:22px;text-align:left}
+.login-card input[type=email],.login-card input[type=password],.login-card input[type=text]{padding:12px 14px;border-radius:12px;font-size:16px;background:var(--surface);border:1px solid var(--line)}
+.login-card .btn.primary{padding:13px;border-radius:12px;margin-top:4px}
+.check{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}
+.err{color:var(--bad);font-size:.88rem;min-height:1.2em;margin:0}
+.ip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem}
+
+/* Modeles */
+.tpl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.tpl select{flex:1;min-width:140px;background:var(--sunken);border:1px solid transparent;border-radius:9px;padding:7px 9px;font:inherit;color:inherit}
+
 @media (max-width:400px){
   .day{grid-template-columns:36px 46px 1fr;row-gap:4px}
   .day .dur{grid-column:3;text-align:left}
@@ -152,7 +168,27 @@ html,body{overscroll-behavior-y:contain}
 </head>
 <body>
 <div id="ptr" aria-hidden="true"><i></i></div>
-<div class="app">
+
+<!-- CONNEXION -->
+<div id="login" class="login" hidden>
+  <div class="login-card">
+    <img src="icons/icon-192.png" alt="" width="72" height="72">
+    <h1>TunnelLauncher</h1>
+    <p class="muted small" id="lHint"></p>
+    <form id="lForm" autocomplete="on">
+      <input id="lEmail" type="email" name="username" autocomplete="username" placeholder="Email" required>
+      <input id="lPass" type="password" name="password" autocomplete="current-password" placeholder="Mot de passe" required>
+      <input id="lPass2" type="password" autocomplete="new-password" placeholder="Confirmer le mot de passe" hidden>
+      <input id="lToken" type="password" autocomplete="off" spellcheck="false" placeholder="Jeton GitHub (github_pat_…)" hidden>
+      <label class="check"><input type="checkbox" id="lRemember" checked> Rester connecté sur cet appareil (30 jours)</label>
+      <button class="btn primary" id="lSubmit">Se connecter</button>
+      <p class="err" id="lErr" role="alert"></p>
+    </form>
+    <button class="btn ghost small" id="lReset" type="button">Mot de passe oublié ?</button>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
   <header>
     <h1 class="brand"><img src="icons/icon-192.png" alt="" width="32" height="32">TunnelLauncher</h1>
     <span id="syncPill" class="pill">Non synchronisé</span>
@@ -175,6 +211,10 @@ html,body{overscroll-behavior-y:contain}
         </div>
       </div>
       <div class="timer" id="liveTimer" hidden></div>
+      <div class="session">
+        <button class="btn primary" id="goIn">▶ Entrer maintenant</button>
+        <button class="btn" id="goOut">■ Sortir maintenant</button>
+      </div>
     </div>
 
     <div class="card">
@@ -241,6 +281,12 @@ html,body{overscroll-behavior-y:contain}
           <button class="btn small" id="copyMon">Copier lundi → vendredi</button>
           <button class="btn ghost small" id="clearWeek">Vider la semaine</button>
         </div>
+        <div class="tpl">
+          <select id="tplSel" aria-label="Modèle de semaine"></select>
+          <button class="btn small" id="tplApply">Appliquer</button>
+          <button class="btn small" id="tplSave">Enregistrer comme modèle</button>
+          <button class="btn ghost small" id="tplDel" aria-label="Supprimer le modèle">Supprimer</button>
+        </div>
       </div>
     </div>
   </section>
@@ -263,9 +309,15 @@ html,body{overscroll-behavior-y:contain}
           <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
           <button class="btn" id="tokenShow" aria-label="Afficher le jeton">Afficher</button>
         </div>
-        <span class="muted small">Stocké uniquement dans ce navigateur. Droits requis : Contents en lecture et écriture sur ce dépôt.</span>
+        <span class="muted small">Chiffré sur cet appareil avec votre mot de passe. Droits requis sur ce dépôt : <b>Contents</b> et <b>Actions</b> en lecture et écriture.</span>
       </div>
       <button class="btn primary" id="syncNow">Synchroniser maintenant</button>
+    </div>
+
+    <div class="card">
+      <h2>Compte</h2>
+      <div class="muted small" id="whoami" style="margin-bottom:12px"></div>
+      <button class="btn" id="logout">Se déconnecter</button>
     </div>
   </section>
 </div>
@@ -275,6 +327,7 @@ const KEY = "mes-heures", TOKEN_KEY = "mes-heures-token", REPO = "Lyrisad/Test_P
 const NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const FULL = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 const $ = id => document.getElementById(id);
+let TOKEN = "";   // jeton GitHub, dechiffre a la connexion (jamais stocke en clair hors session)
 
 // ---------- Donnees ----------
 let data = {quota: 20, sessions: []}, offset = 0;
@@ -294,6 +347,7 @@ if (!data.auto) {
 }
 delete data.schedule;
 const A = data.auto;
+A.templates ||= {};
 const blankWeek = () => ({days: NAMES.map(() => ({on: false, start: "09:00", end: "17:00"}))});
 const persist = () => localStorage.setItem(KEY, JSON.stringify(data));
 
@@ -405,8 +459,34 @@ function renderPlanning() {
     </div>`).join("");
   const total = W.days.reduce((s, d) => s + (d.on && d.start < d.end ? mins(d.end) - mins(d.start) : 0), 0);
   $("schedTotal").textContent = total ? `Total prévu : ${fmt(total * 60000)} (objectif ${data.quota} h).` : "Rien de prévu cette semaine : activez les jours voulus.";
+  renderTemplates();
   renderNext();
 }
+// ---------- Modeles de semaine ----------
+function renderTemplates() {
+  const names = Object.keys(A.templates).sort(), sel = $("tplSel"), keep = sel.value;
+  sel.innerHTML = names.length ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") : `<option value="">Aucun modèle enregistré</option>`;
+  if (names.includes(keep)) sel.value = keep;
+  $("tplApply").disabled = $("tplDel").disabled = !names.length;
+}
+const tplSummary = days => days.map((d, i) => d.on ? `${NAMES[i]} ${d.start}–${d.end}` : null).filter(Boolean).join(", ") || "aucun jour";
+$("tplSave").onclick = () => {
+  const W = curWeek();
+  if (!W.days.some(d => d.on)) { alert("Cette semaine est vide : réglez d'abord des horaires."); return; }
+  const name = (prompt("Nom du modèle :", $("tplSel").value || "Semaine type") || "").trim();
+  if (!name) return;
+  if (A.templates[name] && !confirm(`Remplacer le modèle « ${name} » ?`)) return;
+  A.templates[name] = structuredClone(W.days); schedChanged(); $("tplSel").value = name;
+};
+$("tplApply").onclick = () => {
+  const name = $("tplSel").value, t = A.templates[name]; if (!t) return;
+  if (!confirm(`Appliquer « ${name} » à cette semaine ?\n${tplSummary(t)}`)) return;
+  A.weeks[iso(monday(pOffset))] = {days: structuredClone(t)}; schedChanged();
+};
+$("tplDel").onclick = () => {
+  const name = $("tplSel").value;
+  if (name && confirm(`Supprimer le modèle « ${name} » ?`)) { delete A.templates[name]; schedChanged(); }
+};
 function renderNext() {
   const n = nextLaunch();
   $("nextText").textContent = !A.active ? "En pause" : !n ? "Aucun lancement prévu"
@@ -446,18 +526,23 @@ async function pull() {
       if (k >= thisWeek && Array.isArray(w?.days) && w.days.length === 7)
         A.weeks[k] = {days: w.days.map(d => ({on: !!d.on, start: d.start || "09:00", end: d.end || "17:00"}))};
     if (typeof remote.active === "boolean") A.active = remote.active;
+    if (remote.templates && typeof remote.templates === "object") {
+      A.templates = {};
+      for (const [n, days] of Object.entries(remote.templates))
+        if (Array.isArray(days) && days.length === 7) A.templates[n] = days.map(d => ({on: !!d.on, start: d.start || "09:00", end: d.end || "17:00"}));
+    }
     persist(); renderPlanning();
   } catch {}
 }
 async function sync() {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = TOKEN;
   if (!token) { setPill("Jeton manquant", "warn"); return; }
   const url = `https://api.github.com/repos/${REPO}/contents/planning.json`;
   const headers = {Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json"};
   // On n'envoie que les semaines en cours et a venir qui ont au moins un jour prevu.
   const thisWeek = iso(monday(0)), weeks = {};
   for (const [k, w] of Object.entries(A.weeks)) if (k >= thisWeek && w.days.some(d => d.on)) weeks[k] = w;
-  const body = JSON.stringify({timezone: "Europe/Paris", active: A.active, weeks}, null, 2) + "\n";
+  const body = JSON.stringify({timezone: "Europe/Paris", active: A.active, weeks, templates: A.templates}, null, 2) + "\n";
   setPill("Synchronisation…");
   try {
     const cur = await fetch(url + "?ref=main", {headers, cache: "no-store"});
@@ -473,8 +558,11 @@ async function sync() {
 // ---------- Reglages ----------
 $("quota").value = data.quota;
 $("quota").onchange = e => { const v = Number(e.target.value); if (v > 0) { data.quota = v; persist(); renderSuivi(); renderPlanning(); } };
-$("token").value = localStorage.getItem(TOKEN_KEY) || "";
-$("token").onchange = e => { localStorage.setItem(TOKEN_KEY, e.target.value.trim()); sync(); };
+$("token").onchange = async e => {
+  const t = e.target.value.trim();
+  if (!(await Auth.changeToken(t))) { e.target.value = TOKEN; return; }
+  sync();
+};
 $("tokenShow").onclick = () => { const t = $("token"), show = t.type === "password"; t.type = show ? "text" : "password"; $("tokenShow").textContent = show ? "Masquer" : "Afficher"; };
 $("syncNow").onclick = sync;
 
@@ -484,7 +572,7 @@ $("syncNow").onclick = sync;
 let launches = [], running = null, loaded = false;
 // Lecture GitHub : avec le jeton s'il marche, sinon sans (le depot est public).
 const gh = async (path, accept = "application/vnd.github+json") => {
-  const url = `https://api.github.com/repos/${REPO}/${path}`, token = localStorage.getItem(TOKEN_KEY);
+  const url = `https://api.github.com/repos/${REPO}/${path}`, token = TOKEN;
   if (token) {
     const res = await fetch(url, {headers: {Accept: accept, Authorization: `Bearer ${token}`}, cache: "no-store"});
     if (res.status !== 401 && res.status !== 403) return res;
@@ -505,7 +593,8 @@ async function loadRuns() {
     // Journal
     if (logRes.ok) {
       launches = (await logRes.text()).split("\n").map(l => l.trim().split(/\s+/)).filter(p => /^\d{4}-\d{2}-\d{2}-bash[12]$/.test(p[0]))
-        .map(([key, at, result]) => ({date: key.slice(0, 10), enter: key.endsWith("bash1"), at: at ? Date.parse(at) : null, result: result || ""}));
+        .map(([key, at, result, ip4, ip6, loc]) => ({date: key.slice(0, 10), enter: key.endsWith("bash1"), at: at ? Date.parse(at) : null, result: result || "",
+          ip: ip4 && ip4 !== "-" ? ip4 : ip6 && ip6 !== "-" ? ip6 : "", ip6: ip6 && ip6 !== "-" && ip4 && ip4 !== "-" ? ip6 : "", loc: loc && loc !== "-" ? loc : ""}));
     } else if (logRes.status === 404) launches = [];
     else throw 0;
     // Lancement en cours : une execution dont le job "run" (celui qui lance le script) tourne.
@@ -522,7 +611,8 @@ async function loadRuns() {
     const rows = launches.slice().reverse().slice(0, 15);
     $("runs").innerHTML = (rows.map(l => {
       const ok = l.result === "success", bad = l.result && !ok;
-      return `<li class="run"><div><div>${l.enter ? "▶ Entrée" : "■ Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div></div>`
+      const ip = l.ip ? `<div class="when ip" title="${esc(l.ip6 ? "IPv6 : " + l.ip6 : "")}">🌐 WARP ${esc(l.ip)}${l.loc ? " · " + esc(l.loc) : ""}</div>` : "";
+      return `<li class="run"><div><div>${l.enter ? "▶ Entrée" : "■ Sortie"}</div><div class="when">${dayLabel(l.at || l.date + "T12:00")}${l.at ? " à " + hm(l.at) : ""}</div>${ip}</div>`
         + `<span class="tag ${ok ? "ok" : bad ? "bad" : ""}">${ok ? "Réussi" : bad ? "Échec" : l.enter ? "bash1" : "bash2"}</span></li>`;
     }).join("") || `<li class="empty">Aucun lancement pour l'instant.</li>`) + link;
   } catch { $("runs").innerHTML = `<li class="empty">Impossible de charger les lancements.</li>` + link; }
@@ -539,11 +629,15 @@ function renderLive() {
   const last = launches.at(-1), today = iso(new Date());
   const enteredToday = launches.some(l => l.date === today && l.enter);
   timer.hidden = true;
-  if (running) {
+  if (pending && Date.now() - pending.since > 6 * 60000) pending = null;
+  $("goIn").disabled = $("goOut").disabled = !!(running || pending);
+  if (running || pending) {
+    const enter = pending ? pending.script === "bash1" : !enteredToday;
     dot.className = "dot run";
-    title.textContent = enteredToday ? "Sortie en cours…" : "Entrée en cours…";
-    sub.innerHTML = `Lancement en cours sur GitHub · <a href="${running.url}" target="_blank" rel="noopener">voir</a>`;
-    timer.hidden = false; timer.textContent = dur(Date.now() - running.since);
+    title.textContent = `${enter ? "Entrée" : "Sortie"} ${running ? "en cours…" : "demandée…"}`;
+    if (running) sub.innerHTML = `Lancement en cours sur GitHub via WARP · <a href="${running.url}" target="_blank" rel="noopener">voir</a>`;
+    else sub.textContent = "En attente du démarrage sur GitHub…";
+    timer.hidden = false; timer.textContent = dur(Date.now() - (running?.since || pending.since));
   } else if (last?.enter) {
     const failed = last.result && last.result !== "success";
     dot.className = failed ? "dot err" : "dot in";
@@ -567,13 +661,43 @@ function renderLive() {
 }
 $("runsRefresh").onclick = loadRuns;
 
+// ---------- Entree / sortie immediate ----------
+let pending = null, followTimer;
+async function launchNow(script) {
+  const what = script === "bash1" ? "l'entrée" : "la sortie";
+  if (!TOKEN) { alert("Ajoutez d'abord votre jeton GitHub dans Réglages."); return; }
+  if (!confirm(`Lancer ${what} maintenant (via Cloudflare WARP) ?`)) return;
+  $("goIn").disabled = $("goOut").disabled = true;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/warp.yml/dispatches`, {method: "POST",
+      headers: {Authorization: `Bearer ${TOKEN}`, Accept: "application/vnd.github+json", "Content-Type": "application/json"},
+      body: JSON.stringify({ref: "main", inputs: {script}})});
+    if (!res.ok) {
+      alert(res.status === 401 ? "Jeton refusé : vérifiez-le dans Réglages."
+        : res.status === 403 || res.status === 404 ? "Votre jeton n'a pas le droit de lancer le workflow.\nSur GitHub, modifiez le jeton et ajoutez la permission « Actions : Read and write »."
+        : `Erreur GitHub ${res.status}.`);
+      renderLive(); return;
+    }
+    // Suivi rapproche jusqu'a ce que le lancement apparaisse dans le journal.
+    const before = launches.length;
+    pending = {script, since: Date.now()}; renderLive();
+    clearInterval(followTimer);
+    followTimer = setInterval(async () => {
+      await loadRuns();
+      if (launches.length > before || !pending) { pending = null; clearInterval(followTimer); renderLive(); }
+    }, 10000);
+  } catch { alert("Impossible de joindre GitHub (hors ligne ?)."); renderLive(); }
+}
+$("goIn").onclick = () => launchNow("bash1");
+$("goOut").onclick = () => launchNow("bash2");
+
 // ---------- Tirer pour recharger (mobile) ----------
 async function refreshAll() { await Promise.all([pull(), loadRuns()]); renderSuivi(); }
 (() => {
   const ptr = $("ptr"); let y0 = null, dy = 0, busy = false;
   const place = (d, anim) => { ptr.style.transition = anim ? "transform .2s, opacity .2s" : "none";
     ptr.style.transform = `translateY(${Math.min(d, 90) - 50}px) rotate(${d * 3}deg)`; ptr.style.opacity = Math.min(1, d / 60); };
-  addEventListener("touchstart", e => { if (!busy && scrollY <= 0 && e.touches.length === 1) { y0 = e.touches[0].clientY; dy = 0; } }, {passive: true});
+  addEventListener("touchstart", e => { if (!busy && !$("app").hidden && scrollY <= 0 && e.touches.length === 1) { y0 = e.touches[0].clientY; dy = 0; } }, {passive: true});
   addEventListener("touchmove", e => { if (y0 === null) return; dy = (e.touches[0].clientY - y0) * 0.5; if (dy > 0) place(dy); }, {passive: true});
   addEventListener("touchend", async () => {
     if (y0 === null) return; y0 = null;
@@ -584,19 +708,129 @@ async function refreshAll() { await Promise.all([pull(), loadRuns()]); renderSui
   });
 })();
 
+// ---------- Connexion ----------
+// Le jeton GitHub est chiffre sur l'appareil (AES-GCM) avec une cle derivee de l'email
+// et du mot de passe (PBKDF2, 310 000 tours). Rien n'est envoye nulle part : sans le bon
+// identifiant, le jeton reste illisible. "Rester connecte" garde la session 30 jours.
+const Auth = (() => {
+  const VAULT = "tl-vault", SESSION = "tl-session", DAYS = 30, enc = new TextEncoder();
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let key = null, email = "";
+  const vault = () => { try { return JSON.parse(localStorage.getItem(VAULT)); } catch { return null; } };
+  async function derive(mail, pass, salt) {
+    const base = await crypto.subtle.importKey("raw", enc.encode(mail.trim().toLowerCase() + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+  }
+  async function seal(k, salt, mail, token) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({name: "AES-GCM", iv}, k, enc.encode(token));
+    localStorage.setItem(VAULT, JSON.stringify({v: 1, email: mail.trim().toLowerCase(), salt: b64(salt), iv: b64(iv), ct: b64(ct)}));
+  }
+  async function open(mail, pass) {
+    const v = vault(), k = await derive(mail, pass, unb64(v.salt));
+    const pt = await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(v.iv)}, k, unb64(v.ct)); // echoue si mauvais identifiant
+    return {k, token: new TextDecoder().decode(pt)};
+  }
+  function remember(on) {
+    const s = JSON.stringify({token: TOKEN, email, exp: Date.now() + DAYS * 864e5});
+    sessionStorage.setItem(SESSION, s);
+    if (on) localStorage.setItem(SESSION, s); else localStorage.removeItem(SESSION);
+  }
+  function resume() {
+    for (const store of [sessionStorage, localStorage]) {
+      try { const s = JSON.parse(store.getItem(SESSION)); if (s && s.exp > Date.now()) { TOKEN = s.token || ""; email = s.email || ""; return true; } } catch {}
+    }
+    return false;
+  }
+  return {
+    vault, resume, get email() { return email; },
+    async create(mail, pass, token, keep) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      key = await derive(mail, pass, salt); email = mail.trim().toLowerCase(); TOKEN = token;
+      await seal(key, salt, mail, token); remember(keep);
+    },
+    async login(mail, pass, keep) {
+      const r = await open(mail, pass); key = r.k; TOKEN = r.token; email = mail.trim().toLowerCase(); remember(keep);
+    },
+    async changeToken(token) {
+      const v = vault(); if (!v) return false;
+      if (!key) {  // connecte via "Rester connecte" : on redemande le mot de passe pour rechiffrer
+        const pass = prompt("Mot de passe pour enregistrer le nouveau jeton :"); if (!pass) return false;
+        try { key = (await open(v.email, pass)).k; } catch { alert("Mot de passe incorrect."); return false; }
+      }
+      TOKEN = token; await seal(key, unb64(v.salt), v.email, token);
+      remember(!!localStorage.getItem(SESSION)); return true;
+    },
+    logout() { localStorage.removeItem(SESSION); sessionStorage.removeItem(SESSION); key = null; TOKEN = ""; },
+    reset() { this.logout(); localStorage.removeItem(VAULT); },
+  };
+})();
+
+function showLogin() {
+  const setup = !Auth.vault();
+  $("app").hidden = true; $("login").hidden = false;
+  $("lPass2").hidden = $("lToken").hidden = !setup;
+  $("lPass2").required = setup;
+  $("lPass").autocomplete = setup ? "new-password" : "current-password";
+  $("lReset").hidden = setup;
+  $("lSubmit").textContent = setup ? "Créer mon accès" : "Se connecter";
+  $("lHint").textContent = setup
+    ? "Première connexion sur cet appareil : choisissez votre email et votre mot de passe, et collez votre jeton GitHub. Il sera chiffré avec ce mot de passe."
+    : "Connectez-vous pour accéder à vos entrées et sorties.";
+  if (!setup) $("lEmail").value = Auth.vault().email || "";
+  // Ancien jeton enregistre en clair : repris puis supprime a la creation de l'acces.
+  if (setup && localStorage.getItem(TOKEN_KEY)) $("lToken").value = localStorage.getItem(TOKEN_KEY);
+  $("lErr").textContent = "";
+  ($("lEmail").value ? $("lPass") : $("lEmail")).focus();
+}
+$("lForm").onsubmit = async e => {
+  e.preventDefault();
+  const mail = $("lEmail").value, pass = $("lPass").value, keep = $("lRemember").checked;
+  $("lErr").textContent = ""; $("lSubmit").disabled = true;
+  try {
+    if (!Auth.vault()) {
+      if (pass.length < 6) throw "Mot de passe trop court (6 caractères minimum).";
+      if (pass !== $("lPass2").value) throw "Les deux mots de passe ne correspondent pas.";
+      await Auth.create(mail, pass, $("lToken").value.trim(), keep);
+      localStorage.removeItem(TOKEN_KEY);
+    } else {
+      await new Promise(r => setTimeout(r, 400));  // petit delai contre les essais en rafale
+      try { await Auth.login(mail, pass, keep); } catch { throw "Email ou mot de passe incorrect."; }
+    }
+    $("lPass").value = $("lPass2").value = $("lToken").value = "";
+    startApp();
+  } catch (err) { $("lErr").textContent = typeof err === "string" ? err : "Erreur : " + err.message; }
+  $("lSubmit").disabled = false;
+};
+$("lReset").onclick = () => {
+  if (!confirm("Réinitialiser l'accès sur cet appareil ?\nVous devrez choisir un nouveau mot de passe et recoller votre jeton GitHub.")) return;
+  Auth.reset(); showLogin();
+};
+$("logout").onclick = () => { if (confirm("Se déconnecter de cet appareil ?")) { Auth.logout(); location.reload(); } };
+
 // ---------- Demarrage ----------
-persist();
-renderSuivi();
-renderPlanning();
-if (data.lastSync) setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok");
-else if (!localStorage.getItem(TOKEN_KEY)) setPill("Jeton manquant", "warn");
-setInterval(() => { renderSuivi(); renderNext(); }, 15000);
-pull();
-loadRuns();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
-// Chrono a la seconde ; journal recharge toutes les minutes (toutes les 5 sans jeton, limite GitHub).
-setInterval(renderLive, 1000);
-setInterval(() => { if (!document.hidden) loadRuns(); }, localStorage.getItem(TOKEN_KEY) ? 60000 : 300000);
+let started = false;
+function startApp() {
+  $("login").hidden = true; $("app").hidden = false;
+  $("token").value = TOKEN;
+  $("whoami").textContent = `Connecté en tant que ${Auth.email || "—"} sur cet appareil.`;
+  if (started) { refreshAll(); return; }
+  started = true;
+  persist();
+  renderSuivi();
+  renderPlanning();
+  if (!TOKEN) setPill("Jeton manquant", "warn");
+  else if (data.lastSync) setPill(`Synchronisé à ${hm(data.lastSync)}`, "ok");
+  setInterval(() => { renderSuivi(); renderNext(); }, 15000);
+  pull();
+  loadRuns();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden) refreshAll(); });
+  // Chrono a la seconde ; journal recharge toutes les minutes (toutes les 5 sans jeton, limite GitHub).
+  setInterval(renderLive, 1000);
+  setInterval(() => { if (!document.hidden && !$("app").hidden) loadRuns(); }, TOKEN ? 60000 : 300000);
+}
+if (Auth.resume()) startApp(); else showLogin();
 </script>
 </body>
 </html>
