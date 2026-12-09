@@ -551,14 +551,13 @@ html,body{overscroll-behavior-y:contain}
 const KEY = "mes-heures", TOKEN_KEY = "mes-heures-token", REPO = "Lyrisad/Test_Portfolio";
 // Mise a jour automatique : le telephone garde parfois l'ancienne page en cache.
 // On relit la page en ligne (sans cache) et on recharge si sa version a change.
-const APP_VERSION = "2026-12-09.3";
+const APP_VERSION = "2026-12-09.4";
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + "?check=" + Date.now(), {cache: "no-store"});
     const v = r.ok && (await r.text()).match(/APP_VERSION = "([^"]+)"/)?.[1];
     if (v && v !== APP_VERSION && sessionStorage.getItem("tl-updated") !== v) {
       sessionStorage.setItem("tl-updated", v);  // une seule tentative par version (pas de boucle)
-      sessionStorage.removeItem("tl-booted");
       location.replace(location.pathname + "?v=" + encodeURIComponent(v));
       return true;
     }
@@ -1404,13 +1403,13 @@ $("lForm").onsubmit = async e => {
 $("lReset").onclick = () => showLogin(loginMode === "reset" ? "login" : "reset");
 $("logout").onclick = () => { if (confirm("Se déconnecter de cet appareil ?")) { Auth.logout(); location.reload(); } };
 
-// ---------- Sequence de demarrage (une fois par session, fermee par "Suivant") ----------
+// ---------- Sequence de demarrage (a chaque chargement, fermee par "Suivant") ----------
 function bootSequence() {
-  if (sessionStorage.getItem("tl-booted") || matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
-  sessionStorage.setItem("tl-booted", "1");
+  if (bootSequence.done) return Promise.resolve();  // a chaque chargement de la page (pas aux retours dans l'appli)
+  bootSequence.done = true;
   const box = $("boot"), log = $("bootLog"), hex = () => Math.random().toString(16).slice(2, 10).toUpperCase();
   const lines = [
-    ["dim", `> TUNNELLAUNCHER // NODE ${hex()}`],
+    ["dim", `> TUNNELLAUNCHER v${APP_VERSION} // NODE ${hex()}`],
     ["", "> init du noyau ........................ ", ["ok", "OK"]],
     ["", "> handshake WARP [1.1.1.1] ............. ", ["ok", "OK"]],
     ["", `> déchiffrement AES-256 du coffre ${hex()} `, ["ok", "OK"]],
