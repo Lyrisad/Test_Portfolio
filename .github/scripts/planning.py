@@ -76,7 +76,7 @@ def rotate(today):
     keep, old = [], {}
     for line in lines:
         key = line.split()[0]
-        if "-pre-" in key:
+        if not key.endswith(("-bash1", "-bash2")):  # rappels / alertes : utiles le jour meme seulement
             if key[:10] >= today_s:
                 keep.append(line)
         elif key[:10] < cutoff:
@@ -95,11 +95,84 @@ def rotate(today):
     git_commit([STATE, ARCHIVE] if old else [STATE], "Rangement du carnet")
 
 
+def ntfy(title, message, tags, priority=4):
+    import urllib.request
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return False
+    body = {"topic": topic, "title": title, "message": message, "tags": tags, "priority": priority}
+    req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=20)
+    return True
+
+
+def heartbeat():
+    """Signal "je suis vivant" pour healthchecks.io : s'il n'arrive plus, healthchecks previent sur ntfy."""
+    import urllib.request
+    url = os.environ.get("HC_PING_URL")
+    if url and os.environ.get("INPUT") == "auto":
+        urllib.request.urlopen(url, timeout=10)
+
+
+def last_success():
+    """Dernier lancement reussi : (script, heure) ou None."""
+    if not os.path.exists(STATE):
+        return None
+    best = None
+    with open(STATE, encoding="utf-8-sig") as f:
+        for line in f:
+            p = line.split()
+            if len(p) < 3 or p[2] != "success" or not p[0].endswith(("-bash1", "-bash2")):
+                continue
+            try:
+                at = datetime.fromisoformat(p[1])
+            except ValueError:
+                continue
+            if best is None or at >= best[1]:
+                best = (p[0][-5:], at)
+    return best
+
+
+def forgot_exit(hours, now, grace=30, late="20:15"):
+    """Alerte (une fois par jour) si on est toujours entre longtemps apres la sortie prevue,
+    ou apres 20:15 quand aucune sortie n'est prevue."""
+    last = last_success()
+    if not last or last[0] != "bash1":
+        return
+    if hours:
+        h, m = map(int, hours[1].split(":"))
+        limit = now.replace(hour=h, minute=m, second=0, microsecond=0) + timedelta(minutes=grace)
+    else:
+        h, m = map(int, late.split(":"))
+        limit = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if now < limit:
+        return
+    marker = f"{now.date().isoformat()}-alert-exit"
+    lines = open(STATE, encoding="utf-8-sig").read().split()
+    if marker in lines:
+        return
+    since = last[1].astimezone(now.tzinfo)
+    when = since.strftime("%H:%M") if since.date() == now.date() else since.strftime("%d/%m à %H:%M")
+    if not ntfy("Toujours connecté ?", f"Entrée faite à {when} et aucune sortie depuis.\n"
+                + (f"Sortie prévue à {hours[1]}." if hours else "Aucune sortie prévue aujourd'hui.")
+                + "\nOuvrez TunnelLauncher pour sortir.", ["warning", "door"], priority=5):
+        return
+    print("Alerte oubli de sortie envoyee")
+    with open(STATE, "a", encoding="utf-8") as f:
+        f.write(marker + "\n")
+    git_commit([STATE], "Alerte : oubli de sortie")
+
+
 def main():
     try:
         rotate(datetime.now(ZoneInfo("Europe/Paris")).date())
     except Exception as e:  # le rangement ne doit jamais bloquer un lancement
         print(f"Rangement impossible : {e}")
+    try:
+        heartbeat()
+    except Exception as e:
+        print(f"Signal de surveillance impossible : {e}")
     # Lancement manuel (bash1/bash2). "auto" = appel du reveil externe : on suit le planning.
     # Le lancement manuel est note lui aussi (pour le journal de la page).
     if os.environ.get("EVENT") == "workflow_dispatch" and os.environ.get("INPUT") != "auto":
@@ -115,6 +188,10 @@ def main():
 
     now = datetime.now(ZoneInfo(planning.get("timezone", "Europe/Paris")))
     hours = today_hours(planning, now)
+    try:
+        forgot_exit(hours, now)
+    except Exception as e:
+        print(f"Alerte oubli de sortie impossible : {e}")
     if not hours:
         return output()
     try:

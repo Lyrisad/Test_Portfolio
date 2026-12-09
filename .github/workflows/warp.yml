@@ -8,7 +8,7 @@ on:
         options: [bash1, bash2, auto]
         default: bash1
   schedule:
-    # Toutes les 10 minutes ; GitHub peut prendre du retard, ce n'est pas grave.
+    # Secours seulement (le vrai reveil est cron-job.org) ; GitHub peut prendre du retard.
     - cron: "*/10 * * * *"
 
 permissions:
@@ -33,8 +33,10 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT: ${{ inputs.script }}
-          # Pour la notification "Entree / Sortie dans 10 min".
+          # Pour les notifications (rappel 10 min, oubli de sortie).
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          # Surveillance du reveil (healthchecks.io) ; ignore si le secret n'existe pas.
+          HC_PING_URL: ${{ secrets.HC_PING_URL }}
         run: python3 .github/scripts/planning.py
 
   run:
@@ -83,8 +85,23 @@ jobs:
             echo "::error::Ajoutez les secrets SCRIPT_EMAIL et SCRIPT_PASSWORD"
             exit 1
           fi
-          echo "::notice::Lancement de $CHOIX.sh"
-          bash "$CHOIX.sh"
+          # Rattrapage : jusqu'a 3 tentatives, 2 min d'ecart, WARP reverifie entre deux.
+          for essai in 1 2 3; do
+            echo "ATTEMPTS=$essai" >> "$GITHUB_ENV"
+            echo "::notice::Lancement de $CHOIX.sh (tentative $essai/3)"
+            if bash "$CHOIX.sh"; then exit 0; fi
+            echo "::warning::Tentative $essai/3 echouee"
+            [ "$essai" -eq 3 ] && break
+            sleep 120
+            if ! curl -sS --max-time 10 https://www.cloudflare.com/cdn-cgi/trace | grep -qE '^warp=(on|plus)'; then
+              echo "::warning::WARP deconnecte, reconnexion"
+              warp-cli --accept-tos connect || true
+              for i in $(seq 30); do curl -sS --max-time 10 https://www.cloudflare.com/cdn-cgi/trace | grep -qE '^warp=(on|plus)' && break; sleep 2; done
+              # Jamais de lancement hors WARP.
+              curl -sS --max-time 10 https://www.cloudflare.com/cdn-cgi/trace | grep -qE '^warp=(on|plus)' || { echo "::error::WARP indisponible"; exit 1; }
+            fi
+          done
+          exit 1
 
       # Notification telephone (appli ntfy) ; ignoree si le secret NTFY_TOPIC n'existe pas.
       - name: Notifier le telephone
@@ -109,6 +126,7 @@ jobs:
               "topic": os.environ["NTFY_TOPIC"],
               "title": f"{what} {'réussie' if ok else 'ÉCHOUÉE'}",
               "message": (f"{what} faite à {now}." if ok else f"{what} a échoué à {now}. Touchez pour voir le détail.")
+                         + (f"\nAprès {os.environ.get('ATTEMPTS')} tentatives." if os.environ.get("ATTEMPTS", "1") != "1" else "")
                          + f"\nIP WARP : {os.environ.get('WARP_IP4', '-') if os.environ.get('WARP_IP4', '-') != '-' else os.environ.get('WARP_IP6', '-')}",
               "tags": ["white_check_mark" if ok else "x", "arrow_right" if enter else "door"],
               "priority": 3 if ok else 5,
