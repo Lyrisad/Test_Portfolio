@@ -1,45 +1,5 @@
 {
   "timezone": "Europe/Paris",
-  "active": true,
-  "weeks": {
-    "2026-12-07": {
-      "days": [
-        {
-          "on": false,
-          "start": "09:00",
-          "end": "17:00"
-        },
-        {
-          "on": false,
-          "start": "09:00",
-          "end": "17:00"
-        },
-        {
-          "on": true,
-          "start": "15:30",
-          "end": "20:02"
-        },
-        {
-          "on": true,
-          "start": "10:04",
-          "end": "17:25"
-        },
-        {
-          "on": true,
-          "start": "09:39",
-          "end": "17:00"
-        },
-        {
-          "on": false,
-          "start": "09:00",
-          "end": "17:00"
-        },
-        {
-          "on": false,
-          "start": "00:00",
-          "end": "00:00"
-        }
-      ]
-    }
-  }
+  "active": false,
+  "weeks": {}
 }
